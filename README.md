@@ -19,11 +19,26 @@ API: http://localhost:8000/api/ · Admin: http://localhost:8000/admin/ · Tests:
 
 To use it from the frontend, set `NEXT_PUBLIC_USE_MOCKS=false` in the frontend's `.env.local`.
 
+## Staff and the admin dashboard
+
+The first account: `python manage.py createsuperuser` (superusers are Super Admins in the dashboard). Sign in at the store's `/login` and go to `/admin`. Super Admins add other staff from **Staff & Roles**; new staff get an email with a link to set their password.
+
+| Role | Can manage | Can view |
+| --- | --- | --- |
+| Super Admin | everything, including staff and permissions | |
+| Store Manager | products, categories, orders, inventory, customers | overview |
+| Order Manager | orders | overview, products, customers |
+| Inventory Manager | inventory | overview, products, categories |
+| Finance Manager | | overview, orders, customers |
+
+A Super Admin can also give one person custom access per section. Roles live in `apps/users/roles.py`.
+
 ## Apps
 
 - `apps/products`: categories, products (images, options, filter attributes), filter groups, bundles, reviews
 - `apps/orders`: orders, order items, promo codes, server-side pricing (`pricing.py`)
-- `apps/users`: custom user (sign in by email), newsletter subscribers, session auth
+- `apps/users`: custom user (sign in by email), staff roles, newsletter subscribers, session auth, password reset
+- `apps/backoffice`: the admin dashboard API (`/api/admin/`) and the activity log
 
 ## Endpoints
 
@@ -38,13 +53,17 @@ To use it from the frontend, set `NEXT_PUBLIC_USE_MOCKS=false` in the frontend's
 | GET | `/api/auth/csrf/` | sets the `csrftoken` cookie |
 | POST | `/api/auth/register/`, `/api/auth/login/`, `/api/auth/logout/` | session cookie |
 | GET | `/api/auth/me/` | |
+| POST | `/api/auth/password-reset/` | `{email}`; emails a reset link |
+| POST | `/api/auth/password-reset/confirm/` | `{uid, token, password}` |
 | POST | `/api/newsletter/` | |
 | POST | `/api/orders/quote/` | totals for a bag, no order created |
 | POST | `/api/orders/promo/` | check a promo code |
 | GET/POST | `/api/orders/` | list your orders (signed in) / place an order (guests allowed) |
 | GET | `/api/orders/track/?reference=&email=` | guest order tracking |
 
-Responses use camelCase keys to match the frontend types; request bodies use snake_case.
+Admin endpoints live under `/api/admin/`: `me`, `roles`, `dashboard`, `products` (plus `bulk`, `images`), `categories`, `orders` (plus `status`), `inventory` (`summary`, `movements`, `adjust`), `customers`, `staff` (plus `send-reset`) and `activity`. They use snake_case both ways.
+
+Store responses use camelCase keys to match the frontend types; request bodies use snake_case.
 
 ### Placing an order
 
@@ -68,7 +87,14 @@ Prices, bundle discounts, promo codes, shipping and tax are all recalculated her
 - Login, signup, orders, reviews, newsletter and tracking are rate-limited (see `THROTTLE_*` in `.env.example`).
 - With `DJANGO_DEBUG=False`, cookies are marked secure; set a real `DJANGO_SECRET_KEY` and `DJANGO_ALLOWED_HOSTS`.
 
+## Order statuses and stock
+
+Pending → Confirmed → Processing → Ready for fulfilment → Shipped → Delivered (delivery), or → Ready for pickup → Picked up (pickup). Orders can be cancelled before they ship, returned after delivery, and refunded once paid. Placing an order takes the stock; cancelling puts it back, and returns put it back unless marked damaged. Every stock change is a `StockMovement`.
+
+Once payments are live, run `python manage.py release_unpaid_orders --hours 24` on a schedule to cancel abandoned unpaid orders and free their stock.
+
 ## Not built yet
 
-- Payments: orders are created as `pending` / `unpaid`. Next step is a provider such as Paystack (cards and Mobile Money) with a webhook that marks orders paid.
-- Order emails and password reset.
+- Payments and refunds through a provider such as Paystack (cards and Mobile Money), with a webhook that marks orders paid.
+- Delivery zones and fees, pickup locations and pickup codes, full promotions, review moderation in the dashboard, website content, report exports, notifications and store settings.
+- Order confirmation emails.
