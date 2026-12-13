@@ -9,6 +9,8 @@ import { AppForm, FormStatus, SubmitButton, TextField } from "@/components/forms
 import { siteConfig } from "@/config/site";
 import { cn, formatPrice } from "@/lib/utils";
 import { promoSchema, type PromoValues } from "@/lib/validation";
+import { apiErrorMessage } from "@/lib/api";
+import { checkPromo } from "@/services/orders";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { applyPromo, clearPromo, removeFromCart, setQuantity } from "@/store/slices/cartSlice";
 import type { CartItem } from "@/types";
@@ -87,10 +89,11 @@ export function FreeShippingProgress({ subtotal, threshold = siteConfig.freeShip
 }
 
 /* ---------- PromoCodeForm ---------- */
-// TODO: validate codes against the API. Mock: "WELCOME10" gives 10% off.
+// Codes are checked by the API (mock mode accepts WELCOME10). The server checks again when the order is placed.
 export function PromoCodeForm() {
   const dispatch = useAppDispatch();
   const applied = useAppSelector((s) => s.cart.promoCode);
+  const subtotal = useAppSelector((s) => s.cart.items.reduce((n, i) => n + i.price * i.quantity, 0));
   if (applied) {
     return (
       <div className="flex items-center justify-between text-body-sm">
@@ -108,9 +111,13 @@ export function PromoCodeForm() {
       initialValues={{ code: "" }}
       validationSchema={promoSchema}
       onSubmit={async ({ code }, { setStatus }) => {
-        const normalized = code.trim().toUpperCase();
-        if (normalized === "WELCOME10") dispatch(applyPromo({ code: normalized, percent: 10 }));
-        else setStatus({ error: "That code isn't valid." });
+        setStatus(undefined);
+        try {
+          const promo = await checkPromo(code, subtotal);
+          dispatch(applyPromo({ code: promo.code, percent: promo.percentOff }));
+        } catch (e) {
+          setStatus({ error: e instanceof Error && !("status" in e) ? e.message : apiErrorMessage(e, "That code isn't valid.") });
+        }
       }}
       className="gap-gutter-xs"
     >

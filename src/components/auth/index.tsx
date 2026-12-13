@@ -7,7 +7,7 @@ import type { ReactNode } from "react";
 import { MdLockOutline, MdMailOutline } from "react-icons/md";
 import { Button, Card, Divider } from "@/components/ui";
 import { AppForm, CheckboxField, FormStatus, SubmitButton, TextField } from "@/components/forms";
-import { ApiError } from "@/lib/api";
+import { apiErrorMessage } from "@/lib/api";
 import { loginSchema, signupSchema, type LoginValues, type SignupValues } from "@/lib/validation";
 import * as authService from "@/services/auth";
 import { useAppDispatch } from "@/store/hooks";
@@ -54,12 +54,6 @@ export function SocialAuthButtons({ providers = ["Google", "Apple"] }: { provide
   );
 }
 
-function errorMessage(err: unknown, fallback: string) {
-  if (err instanceof ApiError && err.data && typeof err.data === "object" && "detail" in err.data) {
-    return String((err.data as { detail: unknown }).detail);
-  }
-  return fallback;
-}
 
 function useAuthSuccess() {
   const dispatch = useAppDispatch();
@@ -84,7 +78,7 @@ export function LoginForm() {
         try {
           await mutation.mutateAsync(values);
         } catch (e) {
-          setStatus({ error: errorMessage(e, "Email or password is incorrect.") });
+          setStatus({ error: apiErrorMessage(e, "Email or password is incorrect.") });
         }
       }}
     >
@@ -123,7 +117,7 @@ export function SignupForm() {
         try {
           await mutation.mutateAsync(values);
         } catch (e) {
-          setStatus({ error: errorMessage(e, "We couldn't create your account. Please try again.") });
+          setStatus({ error: apiErrorMessage(e, "We couldn't create your account. Please try again.") });
         }
       }}
     >

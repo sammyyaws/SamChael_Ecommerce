@@ -2,7 +2,8 @@
 
 import { Form, Formik } from "formik";
 import { TextField, SubmitButton } from "@/components/forms";
-import { mockDelay } from "@/lib/api";
+import { apiErrorMessage } from "@/lib/api";
+import { subscribe } from "@/services/orders";
 import { newsletterSchema, type NewsletterValues } from "@/lib/validation";
 
 export function NewsletterForm() {
@@ -10,10 +11,14 @@ export function NewsletterForm() {
     <Formik<NewsletterValues>
       initialValues={{ email: "" }}
       validationSchema={newsletterSchema}
-      onSubmit={async (_values, { resetForm, setStatus }) => {
-        await mockDelay(400); // TODO: POST /api/newsletter/
-        resetForm();
-        setStatus("Thanks, you're on the list.");
+      onSubmit={async ({ email }, { resetForm, setStatus }) => {
+        try {
+          const { detail } = await subscribe(email);
+          resetForm();
+          setStatus(detail);
+        } catch (e) {
+          setStatus(apiErrorMessage(e));
+        }
       }}
     >
       {({ status }) => (

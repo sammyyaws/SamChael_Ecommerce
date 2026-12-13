@@ -16,7 +16,17 @@ export function BundleCard({ bundle, className }: { bundle: Bundle; className?: 
   const bundlePrice = roundMoney(full * factor);
 
   const addAll = () =>
-    products?.forEach((p) => dispatch(addToCart({ product: p, price: roundMoney(p.price * factor) })));
+    products?.forEach((p) =>
+      dispatch(
+        addToCart({
+          product: p,
+          price: roundMoney(p.price * factor),
+          bundleId: bundle.id,
+          // Bundles add each piece with its first option (e.g. the default chain length); shown in the bag.
+          options: Object.fromEntries((p.options ?? []).map((o) => [o.name, o.values[0]])),
+        }),
+      ),
+    );
 
   return (
     <Card padding="xl" className={className ? `flex flex-col justify-between ${className}` : "flex flex-col justify-between"}>

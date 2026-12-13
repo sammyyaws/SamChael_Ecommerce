@@ -30,3 +30,13 @@ export async function logout(): Promise<void> {
   if (USE_MOCKS) return;
   await api("/auth/logout/", { method: "POST" });
 }
+
+/** The signed-in user from the session cookie, or null. */
+export async function getMe(): Promise<User | null> {
+  if (USE_MOCKS) return null;
+  try {
+    return await api<User>("/auth/me/");
+  } catch {
+    return null;
+  }
+}

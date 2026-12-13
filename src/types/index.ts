@@ -78,6 +78,8 @@ export interface CartItem {
   price: number;
   quantity: number;
   options: Record<string, string>;
+  /** Set when added as part of a "Shop the Look" bundle, so the server applies the bundle price. */
+  bundleId?: string;
 }
 
 export interface FilterOption {
@@ -120,4 +122,34 @@ export interface User {
 export interface SelectOption {
   value: string;
   label: string;
+}
+
+export interface OrderLine {
+  productId: string | null;
+  name: string;
+  sku: string;
+  image: string;
+  options: Record<string, string>;
+  unitPrice: number;
+  quantity: number;
+  lineTotal: number;
+}
+
+export interface Order {
+  reference: string;
+  status: "pending" | "confirmed" | "shipped" | "delivered" | "cancelled";
+  statusLabel: string;
+  paymentMethod: "card" | "momo" | "bnpl";
+  paymentStatus: "unpaid" | "paid" | "refunded";
+  email: string;
+  currency: string;
+  subtotal: number;
+  discount: number;
+  shipping: number;
+  tax: number;
+  total: number;
+  promoCode: string | null;
+  createdAt: string;
+  items: OrderLine[];
+  warnings?: string[];
 }

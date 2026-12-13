@@ -17,6 +17,8 @@ export interface AddToCartPayload {
   options?: Record<string, string>;
   /** Override unit price, e.g. for bundles. */
   price?: number;
+  /** Bundle this item was added from; kept separate from the same item bought on its own. */
+  bundleId?: string;
 }
 
 const cartSlice = createSlice({
@@ -27,8 +29,8 @@ const cartSlice = createSlice({
       return action.payload;
     },
     addToCart(state, action: PayloadAction<AddToCartPayload>) {
-      const { product, quantity = 1, options = {}, price } = action.payload;
-      const key = cartItemKey(product.id, options);
+      const { product, quantity = 1, options = {}, price, bundleId } = action.payload;
+      const key = (bundleId ? `bundle:${bundleId}|` : "") + cartItemKey(product.id, options);
       const existing = state.items.find((i) => i.key === key);
       if (existing) {
         existing.quantity += quantity;
@@ -44,6 +46,7 @@ const cartSlice = createSlice({
         price: price ?? product.price,
         quantity,
         options,
+        ...(bundleId ? { bundleId } : {}),
       });
     },
     setQuantity(state, action: PayloadAction<{ key: string; quantity: number }>) {

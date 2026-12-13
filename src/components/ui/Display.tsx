@@ -197,3 +197,30 @@ export function EmptyState({ title, description, action }: { title: string; desc
     </Card>
   );
 }
+
+/* ---------- PageSkeleton: route-level loading placeholder ---------- */
+export function PageSkeleton({ variant = "grid" }: { variant?: "grid" | "detail" }) {
+  return (
+    <Container className="py-section" aria-busy>
+      <Skeleton className="mb-gutter-sm h-3 w-48" />
+      <Skeleton className="mb-gutter-xl h-10 w-2/3 max-w-xl" />
+      {variant === "grid" ? (
+        <div className="grid grid-cols-2 gap-gutter-sm sm:grid-cols-3 sm:gap-gutter-lg lg:grid-cols-4">
+          {Array.from({ length: 4 }, (_, i) => (
+            <Skeleton key={i} className="aspect-[3/4]" />
+          ))}
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-gutter-xl lg:grid-cols-12">
+          <Skeleton className="aspect-[4/5] lg:col-span-7" />
+          <div className="flex flex-col gap-gutter-md lg:col-span-5">
+            <Skeleton className="h-8 w-3/4" />
+            <Skeleton className="h-6 w-1/3" />
+            <Skeleton className="h-24 w-full" />
+            <Skeleton className="h-12 w-full" />
+          </div>
+        </div>
+      )}
+    </Container>
+  );
+}
