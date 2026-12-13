@@ -40,3 +40,19 @@ export async function getMe(): Promise<User | null> {
     return null;
   }
 }
+
+export async function requestPasswordReset(email: string): Promise<{ detail: string }> {
+  if (USE_MOCKS) {
+    await mockDelay(500);
+    return { detail: "If an account exists for that email, we've sent a link to reset your password." };
+  }
+  return api("/auth/password-reset/", { method: "POST", body: JSON.stringify({ email }) });
+}
+
+export async function confirmPasswordReset(uid: string, token: string, password: string): Promise<{ detail: string }> {
+  if (USE_MOCKS) {
+    await mockDelay(500);
+    return { detail: "Your password has been reset. You can now sign in." };
+  }
+  return api("/auth/password-reset/confirm/", { method: "POST", body: JSON.stringify({ uid, token, password }) });
+}

@@ -9,7 +9,7 @@ import { useId, type ReactNode } from "react";
 import { Button, type ButtonProps } from "@/components/ui";
 import { cn } from "@/lib/utils";
 import type { SelectOption } from "@/types";
-import { Checkbox, FieldWrapper, Input, Select, type InputProps } from "./primitives";
+import { Checkbox, FieldWrapper, Input, Select, Textarea, type InputProps } from "./primitives";
 
 /* ---------- AppForm ---------- */
 export interface AppFormProps<T extends FormikValues> extends Omit<FormikConfig<T>, "children" | "onSubmit"> {
@@ -50,6 +50,26 @@ export function TextField({ name, label, labelAction, hint, wrapperClassName, id
         aria-describedby={error ? `${inputId}-error` : hint ? `${inputId}-hint` : undefined}
         {...rest}
       />
+    </FieldWrapper>
+  );
+}
+
+/* ---------- TextAreaField ---------- */
+export interface TextAreaFieldProps {
+  name: string;
+  label?: ReactNode;
+  hint?: ReactNode;
+  rows?: number;
+  placeholder?: string;
+  className?: string;
+}
+export function TextAreaField({ name, label, hint, rows, placeholder, className }: TextAreaFieldProps) {
+  const id = useId();
+  const [field, meta] = useField(name);
+  const error = meta.touched ? meta.error : undefined;
+  return (
+    <FieldWrapper id={id} label={label} hint={hint} error={error} className={className}>
+      <Textarea id={id} {...field} value={field.value ?? ""} rows={rows} placeholder={placeholder} invalid={!!error} />
     </FieldWrapper>
   );
 }

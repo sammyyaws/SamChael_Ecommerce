@@ -68,9 +68,12 @@ export function AccountView() {
         title={`Welcome, ${user.fullName}`}
         description={user.email}
         action={
-          <Button variant="outline" loading={logout.isPending} onClick={() => logout.mutate()}>
-            Sign Out
-          </Button>
+          <div className="flex gap-gutter-sm">
+            {user.isStaff && <Button href="/admin">Open dashboard</Button>}
+            <Button variant="outline" loading={logout.isPending} onClick={() => logout.mutate()}>
+              Sign Out
+            </Button>
+          </div>
         }
       />
       <section className="flex flex-col gap-gutter-md">

@@ -119,6 +119,8 @@ export function CheckoutView() {
       {/* The promo form lives in the summary, so the checkout <form> only wraps the left column; forms can't nest. */}
       <Formik<CheckoutValues>
         initialValues={initialValues}
+        // The signed-in user loads after the page; refill the email when it arrives.
+        enableReinitialize
         validationSchema={checkoutSchema}
         onSubmit={async (values, { setStatus }) => {
           setStatus(undefined);

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { AuthCard, LoginForm, SocialAuthButtons } from "@/components/auth";
+import { AuthCard, LoginForm, ResetNotice, SocialAuthButtons } from "@/components/auth";
 import { siteConfig } from "@/config/site";
 
 export const metadata: Metadata = { title: "Sign In" };
@@ -22,6 +22,7 @@ export default function LoginPage() {
       }
     >
       <Suspense>
+        <ResetNotice />
         <LoginForm />
       </Suspense>
       <SocialAuthButtons />

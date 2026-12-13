@@ -8,7 +8,16 @@ import { MdLockOutline, MdMailOutline } from "react-icons/md";
 import { Button, Card, Divider } from "@/components/ui";
 import { AppForm, CheckboxField, FormStatus, SubmitButton, TextField } from "@/components/forms";
 import { apiErrorMessage } from "@/lib/api";
-import { loginSchema, signupSchema, type LoginValues, type SignupValues } from "@/lib/validation";
+import {
+  forgotPasswordSchema,
+  loginSchema,
+  resetPasswordSchema,
+  signupSchema,
+  type ForgotPasswordValues,
+  type LoginValues,
+  type ResetPasswordValues,
+  type SignupValues,
+} from "@/lib/validation";
 import * as authService from "@/services/auth";
 import { useAppDispatch } from "@/store/hooks";
 import { setUser } from "@/store/slices/authSlice";
@@ -61,7 +70,7 @@ function useAuthSuccess() {
   const next = useSearchParams().get("next");
   return (user: Parameters<typeof setUser>[0]) => {
     dispatch(setUser(user));
-    router.push(next?.startsWith("/") ? next : "/");
+    router.push(next?.startsWith("/") && !next.startsWith("//") ? next : user?.isStaff ? "/admin" : "/");
   };
 }
 
@@ -138,5 +147,70 @@ export function SignupForm() {
         Create Account
       </SubmitButton>
     </AppForm>
+  );
+}
+
+/* ---------- ForgotPasswordForm ---------- */
+export function ForgotPasswordForm() {
+  return (
+    <AppForm<ForgotPasswordValues>
+      initialValues={{ email: "" }}
+      validationSchema={forgotPasswordSchema}
+      onSubmit={async ({ email }, { setStatus }) => {
+        setStatus(undefined);
+        try {
+          const { detail } = await authService.requestPasswordReset(email);
+          setStatus({ success: detail });
+        } catch (e) {
+          setStatus({ error: apiErrorMessage(e) });
+        }
+      }}
+    >
+      <FormStatus />
+      <TextField name="email" type="email" label="Email address" placeholder="you@example.com" inputMode="email" autoComplete="email" leftIcon={<MdMailOutline />} />
+      <SubmitButton size="lg" fullWidth className="mt-gutter-xs">
+        Send Reset Link
+      </SubmitButton>
+    </AppForm>
+  );
+}
+
+/* ---------- ResetPasswordForm ---------- */
+export function ResetPasswordForm({ uid, token }: { uid: string; token: string }) {
+  const router = useRouter();
+  return (
+    <AppForm<ResetPasswordValues>
+      initialValues={{ password: "", confirmPassword: "" }}
+      validationSchema={resetPasswordSchema}
+      onSubmit={async ({ password }, { setStatus, setFieldError }) => {
+        setStatus(undefined);
+        try {
+          await authService.confirmPasswordReset(uid, token, password);
+          router.push("/login?reset=1");
+        } catch (e) {
+          const message = apiErrorMessage(e, "We couldn't reset your password. Please try again.");
+          if (message.toLowerCase().includes("link")) setStatus({ error: message });
+          else setFieldError("password", message);
+        }
+      }}
+    >
+      <FormStatus />
+      <TextField name="password" type="password" label="New password" placeholder="At least 8 characters" autoComplete="new-password" leftIcon={<MdLockOutline />} />
+      <TextField name="confirmPassword" type="password" label="Confirm new password" autoComplete="new-password" leftIcon={<MdLockOutline />} />
+      <SubmitButton size="lg" fullWidth className="mt-gutter-xs">
+        Set New Password
+      </SubmitButton>
+    </AppForm>
+  );
+}
+
+/* ---------- ResetNotice: shown on sign in after a successful reset ---------- */
+export function ResetNotice() {
+  const reset = useSearchParams().get("reset");
+  if (!reset) return null;
+  return (
+    <p role="status" className="rounded-sm bg-surface-container-low px-3 py-2 text-body-sm text-success">
+      Your password has been reset. Sign in with your new password.
+    </p>
   );
 }

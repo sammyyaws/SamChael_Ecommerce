@@ -35,6 +35,9 @@ const badgeTones: Record<BadgeTone, string> = {
   neutral: "border border-outline-variant bg-surface-container-lowest text-on-surface",
   secondary: "bg-secondary text-on-secondary",
   success: "bg-success text-on-success",
+  warning: "bg-[#fdf0d5] text-warning",
+  danger: "bg-error-container text-on-error-container",
+  muted: "bg-surface-container text-on-surface-variant",
 };
 export function Badge({ tone = "neutral", children, className }: { tone?: BadgeTone; children: ReactNode; className?: string }) {
   return (

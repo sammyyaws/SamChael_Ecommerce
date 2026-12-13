@@ -44,6 +44,10 @@
   --color-outline: #82746f;
   --color-outline-variant: #d3c3bd;
 
+  /* Charts: single-series mark color (brand gold, validated for contrast and chroma on white) */
+  --color-chart: #a8661a;
+  --color-chart-grid: #eae8e5;
+
   /* Typography */
   --font-display: "Fraunces Variable", Georgia, serif;
   --font-body: "Inter Variable", system-ui, sans-serif;

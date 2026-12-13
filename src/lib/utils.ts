@@ -16,6 +16,18 @@ export function formatPrice(amount: number): string {
   return priceFormatter.format(amount);
 }
 
+const compactPriceFormatter = new Intl.NumberFormat(siteConfig.locale, {
+  style: "currency",
+  currency: siteConfig.currency,
+  notation: "compact",
+  maximumFractionDigits: 1,
+});
+
+/** $1.2K style, for chart axes and tight spaces. */
+export function formatCompactPrice(amount: number): string {
+  return compactPriceFormatter.format(amount);
+}
+
 export function roundMoney(amount: number): number {
   return Math.round(amount * 100) / 100;
 }

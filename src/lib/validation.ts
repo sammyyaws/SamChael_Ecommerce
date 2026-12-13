@@ -8,14 +8,16 @@ export const loginSchema = Yup.object({
 });
 export type LoginValues = Yup.InferType<typeof loginSchema>;
 
+const newPassword = Yup.string()
+  .min(8, "Use at least 8 characters")
+  .matches(/[A-Za-z]/, "Include at least one letter")
+  .matches(/\d/, "Include at least one number")
+  .required("Password is required");
+
 export const signupSchema = Yup.object({
   fullName: Yup.string().trim().min(2, "Enter your full name").required("Full name is required"),
   email,
-  password: Yup.string()
-    .min(8, "Use at least 8 characters")
-    .matches(/[A-Za-z]/, "Include at least one letter")
-    .matches(/\d/, "Include at least one number")
-    .required("Password is required"),
+  password: newPassword,
   marketingOptIn: Yup.boolean().default(true),
 });
 export type SignupValues = Yup.InferType<typeof signupSchema>;
@@ -45,3 +47,14 @@ export const promoSchema = Yup.object({
   code: Yup.string().trim().required("Enter a code"),
 });
 export type PromoValues = Yup.InferType<typeof promoSchema>;
+
+export const forgotPasswordSchema = Yup.object({ email });
+export type ForgotPasswordValues = Yup.InferType<typeof forgotPasswordSchema>;
+
+export const resetPasswordSchema = Yup.object({
+  password: newPassword,
+  confirmPassword: Yup.string()
+    .oneOf([Yup.ref("password")], "Passwords don't match")
+    .required("Confirm your new password"),
+});
+export type ResetPasswordValues = Yup.InferType<typeof resetPasswordSchema>;

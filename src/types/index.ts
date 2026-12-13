@@ -8,7 +8,7 @@ export interface Category {
   vertical: Vertical;
 }
 
-export type BadgeTone = "neutral" | "secondary" | "success";
+export type BadgeTone = "neutral" | "secondary" | "success" | "warning" | "danger" | "muted";
 
 export interface ProductBadge {
   label: string;
@@ -117,6 +117,8 @@ export interface User {
   id: string;
   email: string;
   fullName: string;
+  /** Has access to the admin dashboard. */
+  isStaff?: boolean;
 }
 
 export interface SelectOption {

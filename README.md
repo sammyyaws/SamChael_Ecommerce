@@ -39,3 +39,24 @@ Next.js (App Router) · TypeScript · Tailwind CSS · Redux Toolkit · TanStack 
 ## Auth
 
 Django session cookies. `src/lib/api.ts` fetches the CSRF cookie and sends `X-CSRFToken` on every POST, and the signed-in user is restored from `/api/auth/me/` on page load.
+
+## Admin dashboard (`/admin`)
+
+Staff sign in on the normal sign-in page and land on `/admin`. It needs the real API (`NEXT_PUBLIC_USE_MOCKS=false`).
+
+- **Overview:** sales, orders, customers, stock alerts, sales chart and best sellers for a date range
+- **Orders:** search and filter, order detail with status changes (pending → confirmed → processing → ready → shipped/ready for pickup → delivered/picked up, plus cancel, return, refund), history, internal notes, printable invoice
+- **Products:** create and edit with variations, filter tags, images, pricing and visibility; bulk publish, archive, feature, move and delete
+- **Categories:** subcategories, images, visibility and display order
+- **Inventory:** stock levels, arrivals, damage, stock counts, the movement log and inventory value
+- **Customers:** profiles, addresses, order history, activate or deactivate
+- **Staff & Roles:** create staff (they get an email to set their password), roles, per-person access, password reset links
+- **Activity Log:** every staff action and sign-in
+
+Each role sees only its sections. The sidebar, pages and buttons follow the access the API reports at `/api/admin/me/`, and the API enforces the same rules.
+
+Reusable admin pieces live in `src/components/admin/` (`DataTable`, `Pagination`, `FilterBar`, `DateRangeFilter`, `StatCard`, `Panel`, `Modal`, status badges, charts).
+
+## Password reset
+
+`/reset-password` asks for an email; the link in the email opens `/reset-password/<uid>/<token>` to set a new password. The backend sends the email (printed in the Django terminal during development).

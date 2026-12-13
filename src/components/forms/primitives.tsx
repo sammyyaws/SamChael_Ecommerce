@@ -4,7 +4,15 @@
  * Plain, controlled form primitives. Use them directly (e.g. in filters) or through
  * the Formik-bound fields in ./fields.tsx.
  */
-import { forwardRef, useId, useState, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
+import {
+  forwardRef,
+  useId,
+  useState,
+  type InputHTMLAttributes,
+  type ReactNode,
+  type SelectHTMLAttributes,
+  type TextareaHTMLAttributes,
+} from "react";
 import { MdVisibility, MdVisibilityOff } from "react-icons/md";
 import { cn } from "@/lib/utils";
 import type { SelectOption } from "@/types";
@@ -165,5 +173,25 @@ export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(function Che
       <input ref={ref} id={inputId} type="checkbox" className="mt-1 size-4 shrink-0 rounded-sm border-outline" {...rest} />
       <span>{label}</span>
     </label>
+  );
+});
+
+/* ---------- Textarea ---------- */
+export interface TextareaProps extends TextareaHTMLAttributes<HTMLTextAreaElement> {
+  invalid?: boolean;
+}
+export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(function Textarea({ invalid, className, rows = 4, ...rest }, ref) {
+  return (
+    <textarea
+      ref={ref}
+      rows={rows}
+      aria-invalid={invalid || undefined}
+      className={cn(
+        "w-full rounded-sm border bg-surface-container-lowest px-3.5 py-2.5 text-body-md text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:ring-1",
+        invalid ? "border-error focus:border-error focus:ring-error" : "border-outline-variant focus:border-primary focus:ring-primary",
+        className,
+      )}
+      {...rest}
+    />
   );
 });
