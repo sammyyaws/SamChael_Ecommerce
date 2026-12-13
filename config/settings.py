@@ -112,10 +112,39 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": [
         "rest_framework.permissions.IsAuthenticatedOrReadOnly",
     ],
-    "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
+    "DEFAULT_PAGINATION_CLASS": "config.pagination.StandardPagination",
     "PAGE_SIZE": 20,
+    # Send prices as JSON numbers, which is what the frontend types expect.
+    "COERCE_DECIMAL_TO_STRING": False,
+    # Rate limits apply to views that set `throttle_scope`.
+    "DEFAULT_THROTTLE_CLASSES": ["rest_framework.throttling.ScopedRateThrottle"],
+    "DEFAULT_THROTTLE_RATES": {
+        "auth": os.getenv("THROTTLE_AUTH", "10/min"),
+        "orders": os.getenv("THROTTLE_ORDERS", "20/min"),
+        "newsletter": os.getenv("THROTTLE_NEWSLETTER", "5/min"),
+        "reviews": os.getenv("THROTTLE_REVIEWS", "10/min"),
+        "track": os.getenv("THROTTLE_TRACK", "20/min"),
+    },
 }
 
 CORS_ALLOWED_ORIGINS = env_list("CORS_ALLOWED_ORIGINS", "http://localhost:3000")
 CSRF_TRUSTED_ORIGINS = env_list("CSRF_TRUSTED_ORIGINS", "http://localhost:3000")
 CORS_ALLOW_CREDENTIALS = True
+
+# The frontend reads the CSRF cookie and sends it back as X-CSRFToken.
+CSRF_COOKIE_HTTPONLY = False
+SESSION_COOKIE_SAMESITE = os.getenv("SESSION_COOKIE_SAMESITE", "Lax")
+CSRF_COOKIE_SAMESITE = os.getenv("CSRF_COOKIE_SAMESITE", "Lax")
+
+if not DEBUG:
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+
+# Store rules. Keep these in step with the frontend's src/config/site.ts.
+STORE = {
+    "CURRENCY": os.getenv("STORE_CURRENCY", "USD"),
+    "FREE_SHIPPING_THRESHOLD": os.getenv("STORE_FREE_SHIPPING_THRESHOLD", "200"),
+    "FLAT_SHIPPING": os.getenv("STORE_FLAT_SHIPPING", "15"),
+    "TAX_RATE": os.getenv("STORE_TAX_RATE", "0.08"),
+}
