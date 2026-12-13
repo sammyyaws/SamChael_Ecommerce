@@ -32,7 +32,11 @@ def product_queryset():
 
 
 class CategoryViewSet(viewsets.ReadOnlyModelViewSet):
-    queryset = Category.objects.filter(is_active=True)
+    """Visible top-level categories, each with its visible subcategories."""
+
+    queryset = Category.objects.filter(is_active=True, parent__isnull=True).prefetch_related(
+        Prefetch("children", queryset=Category.objects.filter(is_active=True))
+    )
     serializer_class = CategorySerializer
     lookup_field = "slug"
     pagination_class = None
@@ -58,7 +62,8 @@ class ProductViewSet(viewsets.ReadOnlyModelViewSet):
         if vertical := params.get("vertical"):
             qs = qs.filter(category__vertical=vertical)
         if category := params.get("category"):
-            qs = qs.filter(category__slug=category)
+            # A parent category's page includes its subcategories' products.
+            qs = qs.filter(Q(category__slug=category) | Q(category__parent__slug=category))
         if slugs := params.getlist("slug"):
             qs = qs.filter(slug__in=slugs)
         if ids := params.getlist("id"):

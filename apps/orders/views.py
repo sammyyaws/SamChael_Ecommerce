@@ -9,10 +9,12 @@ from rest_framework.generics import ListAPIView
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.products.models import Product
+from apps.products.inventory import adjust_stock
+from apps.products.models import Product, StockMovement
 
 from .models import Order, OrderItem, PromoCode
 from .pricing import build_quote, find_promo
+from .status import record_created
 from .serializers import CartSerializer, CheckoutSerializer, PromoCheckSerializer, order_payload
 
 
@@ -110,7 +112,8 @@ class OrderListCreateView(ListAPIView):
                     quantity=line.quantity,
                     line_total=line.line_total,
                 )
-                Product.objects.filter(pk=line.product.pk).update(stock=F("stock") - line.quantity)
+                adjust_stock(line.product, -line.quantity, StockMovement.Reason.SALE, order=order, note=f"Order {order.reference}")
+            record_created(order, actor=user)
             if quote.promo:
                 PromoCode.objects.filter(pk=quote.promo.pk).update(times_used=F("times_used") + 1)
 

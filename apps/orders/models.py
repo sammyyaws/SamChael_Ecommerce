@@ -47,11 +47,21 @@ class PromoCode(models.Model):
 
 class Order(models.Model):
     class Status(models.TextChoices):
-        PENDING = "pending", "Pending payment"
+        PENDING = "pending", "Pending"
         CONFIRMED = "confirmed", "Confirmed"
+        PROCESSING = "processing", "Processing"
+        READY = "ready", "Ready for fulfilment"
         SHIPPED = "shipped", "Shipped"
+        READY_FOR_PICKUP = "ready_for_pickup", "Ready for pickup"
         DELIVERED = "delivered", "Delivered"
+        PICKED_UP = "picked_up", "Picked up"
         CANCELLED = "cancelled", "Cancelled"
+        RETURNED = "returned", "Returned"
+        REFUNDED = "refunded", "Refunded"
+
+    class Fulfilment(models.TextChoices):
+        DELIVERY = "delivery", "Home delivery"
+        PICKUP = "pickup", "Store pickup"
 
     class PaymentMethod(models.TextChoices):
         CARD = "card", "Card"
@@ -75,6 +85,7 @@ class Order(models.Model):
     postal_code = models.CharField(max_length=20)
 
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDING)
+    fulfilment_method = models.CharField(max_length=10, choices=Fulfilment.choices, default=Fulfilment.DELIVERY)
     payment_method = models.CharField(max_length=10, choices=PaymentMethod.choices)
     payment_status = models.CharField(max_length=10, choices=PaymentStatus.choices, default=PaymentStatus.UNPAID)
 
@@ -92,7 +103,7 @@ class Order(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
-        indexes = [models.Index(fields=["email"])]
+        indexes = [models.Index(fields=["email"]), models.Index(fields=["status", "-created_at"])]
 
     def __str__(self):
         return self.reference
@@ -121,3 +132,20 @@ class OrderItem(models.Model):
 
     def __str__(self):
         return f"{self.quantity} × {self.product_name}"
+
+
+class OrderStatusEvent(models.Model):
+    """One entry in an order's history: who moved it to which status, and why."""
+
+    order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name="events")
+    from_status = models.CharField(max_length=20, blank=True)
+    to_status = models.CharField(max_length=20, choices=Order.Status.choices)
+    note = models.CharField(max_length=255, blank=True)
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "id"]
+
+    def __str__(self):
+        return f"{self.order}: {self.from_status or 'new'} → {self.to_status}"

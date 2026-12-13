@@ -18,10 +18,15 @@ class CategorySerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Category
-        fields = ["slug", "name", "tagline", "image", "vertical"]
+        fields = ["slug", "name", "tagline", "image", "vertical", "subcategories"]
+
+    subcategories = serializers.SerializerMethodField()
 
     def get_image(self, obj):
         return obj.image_src(self.context.get("request"))
+
+    def get_subcategories(self, obj):
+        return [{"slug": c.slug, "name": c.name} for c in obj.children.all()]
 
 
 class ProductSerializer(serializers.ModelSerializer):

@@ -9,7 +9,9 @@ User = get_user_model()
 
 def user_payload(user) -> dict:
     """The frontend's User type."""
-    return {"id": str(user.pk), "email": user.email, "fullName": user.full_name}
+    from .roles import access_for
+
+    return {"id": str(user.pk), "email": user.email, "fullName": user.full_name, "isStaff": bool(access_for(user))}
 
 
 class RegisterSerializer(serializers.Serializer):
@@ -53,3 +55,13 @@ class LoginSerializer(serializers.Serializer):
 class SubscriberSerializer(serializers.Serializer):
     email = serializers.EmailField()
     source = serializers.CharField(max_length=40, required=False, default="footer")
+
+
+class PasswordResetRequestSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+
+
+class PasswordResetConfirmSerializer(serializers.Serializer):
+    uid = serializers.CharField()
+    token = serializers.CharField()
+    password = serializers.CharField(trim_whitespace=False)

@@ -5,6 +5,11 @@ X-CSRFToken header on every POST. Login sets an HttpOnly session cookie.
 """
 
 from django.contrib.auth import authenticate, get_user_model, login, logout
+from django.contrib.auth.password_validation import validate_password
+from django.contrib.auth.tokens import default_token_generator
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.utils.encoding import force_str
+from django.utils.http import urlsafe_base64_decode
 from django.http import JsonResponse
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
@@ -13,7 +18,15 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .models import Subscriber
-from .serializers import LoginSerializer, RegisterSerializer, SubscriberSerializer, user_payload
+from .emails import send_password_reset
+from .serializers import (
+    LoginSerializer,
+    PasswordResetConfirmSerializer,
+    PasswordResetRequestSerializer,
+    RegisterSerializer,
+    SubscriberSerializer,
+    user_payload,
+)
 
 User = get_user_model()
 
@@ -92,3 +105,46 @@ class NewsletterView(APIView):
             sub.save(update_fields=["is_active"])
         # Same answer either way, so the endpoint can't be used to check who is subscribed.
         return Response({"detail": "Thanks, you're on the list."}, status=status.HTTP_201_CREATED)
+
+
+@method_decorator(csrf_protect, name="dispatch")
+class PasswordResetRequestView(APIView):
+    """POST {email}. Always answers the same way so it can't reveal who has an account."""
+
+    permission_classes = [permissions.AllowAny]
+    throttle_scope = "auth"
+
+    def post(self, request):
+        serializer = PasswordResetRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        user = User.objects.filter(email__iexact=serializer.validated_data["email"].strip(), is_active=True).first()
+        if user and user.has_usable_password():
+            send_password_reset(user)
+        return Response({"detail": "If an account exists for that email, we've sent a link to reset your password."})
+
+
+@method_decorator(csrf_protect, name="dispatch")
+class PasswordResetConfirmView(APIView):
+    """POST {uid, token, password}. The token works once: changing the password invalidates it."""
+
+    permission_classes = [permissions.AllowAny]
+    throttle_scope = "auth"
+    invalid = "This reset link is invalid or has expired. Please request a new one."
+
+    def post(self, request):
+        serializer = PasswordResetConfirmSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        try:
+            user = User.objects.get(pk=force_str(urlsafe_base64_decode(data["uid"])), is_active=True)
+        except (User.DoesNotExist, ValueError, TypeError, OverflowError):
+            user = None
+        if user is None or not default_token_generator.check_token(user, data["token"]):
+            return Response({"detail": self.invalid}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            validate_password(data["password"], user=user)
+        except DjangoValidationError as e:
+            return Response({"password": list(e.messages)}, status=status.HTTP_400_BAD_REQUEST)
+        user.set_password(data["password"])
+        user.save(update_fields=["password"])
+        return Response({"detail": "Your password has been reset. You can now sign in."})

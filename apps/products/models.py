@@ -34,8 +34,13 @@ class ImageSourceMixin(models.Model):
 
 
 class Category(ImageSourceMixin):
+    """Top-level category (e.g. Earrings) or, with a parent, a subcategory (e.g. Earrings › Hoops)."""
+
     name = models.CharField(max_length=80)
     slug = models.SlugField(unique=True)
+    parent = models.ForeignKey(
+        "self", on_delete=models.PROTECT, null=True, blank=True, related_name="children", help_text="Set to make this a subcategory."
+    )
     tagline = models.CharField(max_length=120, blank=True)
     vertical = models.CharField(max_length=20, choices=Vertical.choices)
     position = models.PositiveIntegerField(default=0)
@@ -46,12 +51,22 @@ class Category(ImageSourceMixin):
         verbose_name_plural = "categories"
 
     def __str__(self):
-        return self.name
+        return f"{self.parent} › {self.name}" if self.parent_id else self.name
+
+    def clean(self):
+        # Categories without an image are allowed (subcategories often don't have one).
+        if self.parent_id:
+            if self.parent_id == self.pk:
+                raise ValidationError({"parent": "A category can't be its own parent."})
+            if self.parent.parent_id:
+                raise ValidationError({"parent": "Subcategories can only be one level deep."})
+            self.vertical = self.parent.vertical
 
 
 class ProductQuerySet(models.QuerySet):
     def active(self):
-        return self.filter(is_active=True, category__is_active=True)
+        """What shoppers can see: published, not archived, in a visible category."""
+        return self.filter(is_active=True, is_archived=False, category__is_active=True)
 
 
 class Product(models.Model):
@@ -70,12 +85,19 @@ class Product(models.Model):
     compare_at_price = models.DecimalField(
         max_digits=10, decimal_places=2, null=True, blank=True, help_text="Original price, shown struck through."
     )
-    stock = models.PositiveIntegerField(default=0)
+    cost_price = models.DecimalField(
+        max_digits=10, decimal_places=2, null=True, blank=True, help_text="What you paid per unit. Used for inventory value."
+    )
+    stock = models.PositiveIntegerField(default=0, help_text="Change stock from Inventory so every change is recorded.")
+    low_stock_threshold = models.PositiveIntegerField(default=5, help_text="Warn when stock falls to this level.")
     video_url = models.URLField(blank=True)
     badge_label = models.CharField(max_length=40, blank=True, help_text='e.g. "Bestseller" or "New Drop".')
     badge_tone = models.CharField(max_length=20, choices=BadgeTone.choices, default=BadgeTone.NEUTRAL)
     popularity = models.IntegerField(default=0, help_text="Higher shows first when sorting by popularity.")
-    is_active = models.BooleanField(default=True)
+    is_featured = models.BooleanField(default=False)
+    is_bestseller = models.BooleanField(default=False)
+    is_active = models.BooleanField("published", default=True)
+    is_archived = models.BooleanField(default=False, help_text="Archived products are hidden everywhere except the archive.")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -95,6 +117,12 @@ class Product(models.Model):
     @property
     def in_stock(self) -> bool:
         return self.stock > 0
+
+    @property
+    def stock_status(self) -> str:
+        if self.stock == 0:
+            return "out"
+        return "low" if self.stock <= self.low_stock_threshold else "ok"
 
     def clean(self):
         if self.compare_at_price is not None and self.compare_at_price <= self.price:
@@ -241,3 +269,31 @@ class Review(models.Model):
         if self.image:
             return request.build_absolute_uri(self.image.url) if request else self.image.url
         return self.image_url
+
+
+class StockMovement(models.Model):
+    """Every change to a product's stock, so stock levels can always be explained."""
+
+    class Reason(models.TextChoices):
+        ARRIVAL = "arrival", "New stock arrival"
+        SALE = "sale", "Sold"
+        RELEASE = "release", "Released (order cancelled)"
+        RETURN = "return", "Customer return"
+        DAMAGED = "damaged", "Damaged / written off"
+        ADJUSTMENT = "adjustment", "Stock count adjustment"
+
+    product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name="stock_movements")
+    change = models.IntegerField(help_text="Positive adds stock, negative removes it.")
+    stock_after = models.PositiveIntegerField()
+    reason = models.CharField(max_length=20, choices=Reason.choices)
+    note = models.CharField(max_length=255, blank=True)
+    order = models.ForeignKey("orders.Order", on_delete=models.SET_NULL, null=True, blank=True, related_name="stock_movements")
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        indexes = [models.Index(fields=["product", "-created_at"])]
+
+    def __str__(self):
+        return f"{self.product}: {self.change:+d} ({self.get_reason_display()})"

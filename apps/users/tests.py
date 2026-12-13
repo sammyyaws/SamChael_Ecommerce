@@ -17,7 +17,7 @@ class AuthFlowTests(TestCase):
     def test_register_signs_in_and_subscribes(self):
         res = self.register()
         self.assertEqual(res.status_code, 201, res.content)
-        self.assertEqual(res.json(), {"id": res.json()["id"], "email": "ama@example.com", "fullName": "Ama Mensah"})
+        self.assertEqual(res.json(), {"id": res.json()["id"], "email": "ama@example.com", "fullName": "Ama Mensah", "isStaff": False})
         self.assertEqual(self.client.get("/api/auth/me/").json()["email"], "ama@example.com")
         self.assertTrue(Subscriber.objects.filter(email="ama@example.com").exists())
 

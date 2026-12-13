@@ -1,13 +1,25 @@
 from django.contrib.auth.models import AbstractUser
 from django.db import models
 
+from .roles import Role
+
 
 class User(AbstractUser):
-    """Customers and staff. Customers sign in with their email; username is set to the email."""
+    """Customers and staff. Customers sign in with their email; username is set to the email.
+
+    Staff have is_staff=True and a role; their dashboard access comes from the role
+    (see roles.py) unless admin_modules overrides it.
+    """
 
     email = models.EmailField(unique=True)
     phone = models.CharField(max_length=30, blank=True)
     marketing_opt_in = models.BooleanField(default=False, help_text="Agreed to receive drops and styling emails.")
+    role = models.CharField(max_length=30, choices=Role.choices, blank=True, help_text="Staff role. Leave empty for customers.")
+    admin_modules = models.JSONField(
+        null=True,
+        blank=True,
+        help_text='Optional override of the role\'s access, e.g. {"orders": "manage", "inventory": "view"}.',
+    )
 
     def __str__(self) -> str:
         return self.email or self.username
