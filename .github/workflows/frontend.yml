@@ -15,8 +15,8 @@ jobs:
       # The build uses the built-in sample catalogue so it doesn't need the API running.
       NEXT_PUBLIC_USE_MOCKS: "true"
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm

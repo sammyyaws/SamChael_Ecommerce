@@ -23,7 +23,7 @@ Opens at http://localhost:3000.
 | `npm test` | unit tests (Vitest): cart maths, form rules, formatting |
 | `npm run build` | production build |
 
-CI (`.github/workflows/ci.yml`) runs lint, typecheck, tests and the build on every push to `main`.
+CI (`.github/workflows/frontend.yml`) runs lint, typecheck, tests and the build on every push to `main`.
 
 ### Mock data or the real API
 
