@@ -72,7 +72,12 @@ jobs:
           css=$(curl -fsS http://localhost:8000/admin/login/ | grep -o '/static/admin/css/base[^"]*' | head -1)
           curl -fsS -o /dev/null "http://localhost:8000$css"
           docker compose --env-file .env.docker ps
-          docker compose --env-file .env.docker logs scheduler | grep -q "unpaid online orders"
+          # the scheduler starts after web is healthy; give it a moment to do its first run
+          for i in $(seq 1 30); do
+            docker compose --env-file .env.docker logs scheduler | grep -q "unpaid online orders" && exit 0
+            sleep 2
+          done
+          echo "Scheduler never ran"; exit 1
       - name: Logs on failure
         if: failure()
         run: docker compose --env-file .env.docker logs
