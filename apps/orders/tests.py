@@ -29,7 +29,7 @@ class OrderTests(CatalogTestCase):
             "street": "1 Oxford St",
             "city": "Accra",
             "postal_code": "00233",
-            "payment_method": "momo",
+            "payment_method": "cash_delivery",
             "items": items,
             **extra,
         }

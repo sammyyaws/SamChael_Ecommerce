@@ -11,4 +11,5 @@ urlpatterns = [
     path("auth/password-reset/", views.PasswordResetRequestView.as_view(), name="password-reset"),
     path("auth/password-reset/confirm/", views.PasswordResetConfirmView.as_view(), name="password-reset-confirm"),
     path("newsletter/", views.NewsletterView.as_view(), name="newsletter"),
+    path("newsletter/unsubscribe/", views.UnsubscribeView.as_view(), name="newsletter-unsubscribe"),
 ]

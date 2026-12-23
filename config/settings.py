@@ -31,6 +31,9 @@ INSTALLED_APPS = [
     "apps.users",
     "apps.products",
     "apps.orders",
+    "apps.store",
+    "apps.payments",
+    "apps.notifications",
     "apps.backoffice",
 ]
 
@@ -144,6 +147,8 @@ if not DEBUG:
 
 # Where links in emails point (the Next.js site).
 FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:3000")
+# This API's public base URL, for links in emails (unsubscribe) and the Paystack webhook address.
+API_PUBLIC_URL = os.getenv("API_PUBLIC_URL", "http://localhost:8000/api")
 STORE_NAME = os.getenv("STORE_NAME", "SamChael")
 
 # Email. Development prints emails to the console; set EMAIL_BACKEND to
@@ -157,7 +162,22 @@ EMAIL_USE_TLS = os.getenv("EMAIL_USE_TLS", "True").lower() == "true"
 DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "SamChael <no-reply@samchael.com>")
 PASSWORD_RESET_TIMEOUT = int(os.getenv("PASSWORD_RESET_TIMEOUT", str(60 * 60)))  # seconds
 
-# Store rules. Keep these in step with the frontend's src/config/site.ts.
+# Paystack (card and Mobile Money). Leave empty to turn online payments off.
+# Webhook URL to set in the Paystack dashboard: https://<api-host>/api/payments/paystack/webhook/
+PAYSTACK_SECRET_KEY = os.getenv("PAYSTACK_SECRET_KEY", "")
+PAYSTACK_PUBLIC_KEY = os.getenv("PAYSTACK_PUBLIC_KEY", "")
+
+# SMS: a class with send(phone, message, sender). The console backend only logs.
+SMS_BACKEND = os.getenv("SMS_BACKEND", "apps.notifications.sms.ConsoleBackend")
+
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {"console": {"class": "logging.StreamHandler"}},
+    "loggers": {"samchael": {"handlers": ["console"], "level": os.getenv("LOG_LEVEL", "INFO")}},
+}
+
+# Store rules. Defaults for the first StoreSettings row; after that, edit them in the dashboard. Keep these in step with the frontend's src/config/site.ts.
 STORE = {
     "CURRENCY": os.getenv("STORE_CURRENCY", "USD"),
     "FREE_SHIPPING_THRESHOLD": os.getenv("STORE_FREE_SHIPPING_THRESHOLD", "200"),

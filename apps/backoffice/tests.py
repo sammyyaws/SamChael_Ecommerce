@@ -63,7 +63,7 @@ class AdminTestCase(TestCase):
                 "street": "2 Ring Rd",
                 "city": "Accra",
                 "postal_code": "00233",
-                "payment_method": "momo",
+                "payment_method": "cash_delivery",
                 "items": [{"product_id": product.pk, "quantity": quantity}],
             },
             format="json",

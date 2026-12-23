@@ -363,8 +363,50 @@ class AdminOrderDetailSerializer(AdminOrderListSerializer):
             "events",
             "allowed_next",
             "customer",
+            "payment_method_label",
+            "payment_status_label",
+            "paid_at",
+            "amount_refunded",
+            "payments",
+            "delivery_zone_name",
+            "rider",
+            "rider_name",
+            "tracking_number",
+            "tracking_url",
+            "delivered_at",
+            "received_by",
+            "failed_deliveries",
+            "pickup_location_name",
+            "pickup_code",
+            "collected_at",
+            "collected_by",
+            "handed_over_by_email",
         ]
         read_only_fields = [f for f in fields if f != "notes"]
+
+    payment_method_label = serializers.CharField(source="get_payment_method_display", read_only=True)
+    payment_status_label = serializers.CharField(source="get_payment_status_display", read_only=True)
+    rider_name = serializers.CharField(source="rider.__str__", read_only=True, default=None)
+    handed_over_by_email = serializers.EmailField(source="handed_over_by.email", read_only=True, default=None)
+    payments = serializers.SerializerMethodField()
+
+    def get_payments(self, o):
+        return [
+            {
+                "reference": p.reference,
+                "kind": p.kind,
+                "provider": p.get_provider_display(),
+                "method": p.method,
+                "channel": p.channel,
+                "amount": p.amount,
+                "status": p.status,
+                "status_label": p.get_status_display(),
+                "message": p.message,
+                "recorded_by": p.recorded_by.email if p.recorded_by_id else None,
+                "created_at": p.created_at,
+            }
+            for p in o.payments.all()
+        ]
 
     def get_items(self, o):
         return [
@@ -410,6 +452,25 @@ class OrderStatusChangeSerializer(serializers.Serializer):
     status = serializers.ChoiceField(choices=Order.Status.choices)
     note = serializers.CharField(max_length=255, required=False, allow_blank=True, default="")
     restock = serializers.BooleanField(required=False, default=True, help_text="For returns: put the items back in stock.")
+    pickup_code = serializers.CharField(max_length=6, required=False, allow_blank=True, default="")
+    collected_by = serializers.CharField(max_length=80, required=False, allow_blank=True, default="")
+    received_by = serializers.CharField(max_length=80, required=False, allow_blank=True, default="")
+
+
+class DeliveryUpdateSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Order
+        fields = ["rider", "tracking_number", "tracking_url"]
+
+
+class RefundSerializer(serializers.Serializer):
+    amount = serializers.DecimalField(max_digits=10, decimal_places=2, min_value=0, required=False, allow_null=True)
+    note = serializers.CharField(max_length=255, required=False, allow_blank=True, default="")
+
+
+class RecordPaymentSerializer(serializers.Serializer):
+    method = serializers.ChoiceField(choices=[("cash", "Cash"), ("bank", "Bank transfer / other")], default="cash")
+    note = serializers.CharField(max_length=255, required=False, allow_blank=True, default="")
 
 
 # ---------- Customers ----------

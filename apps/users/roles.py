@@ -25,36 +25,58 @@ LEVELS = (VIEW, MANAGE)
 
 MODULES = {
     "dashboard": "Overview",
+    "orders": "Orders",
+    "delivery": "Delivery & Pickup",
+    "payments": "Payments",
     "products": "Products",
     "categories": "Categories",
-    "orders": "Orders",
     "inventory": "Inventory",
     "customers": "Customers",
+    "support": "Support",
+    "promotions": "Promotions",
+    "reviews": "Reviews",
+    "content": "Website Content",
+    "reports": "Reports",
     "staff": "Staff & Roles",
     "activity": "Activity Log",
+    "settings": "Store Settings",
 }
 
 ROLE_DESCRIPTIONS = {
-    Role.SUPER_ADMIN: "Full access to everything, including staff and permissions.",
-    Role.STORE_MANAGER: "Manages products, categories, orders, inventory and customers.",
-    Role.ORDER_MANAGER: "Manages customer orders, delivery and pickup.",
+    Role.SUPER_ADMIN: "Full access to everything, including staff, permissions and store settings.",
+    Role.STORE_MANAGER: "Runs the store day to day: products, orders, inventory, customers, promotions, reviews and website content.",
+    Role.ORDER_MANAGER: "Manages customer orders, delivery, pickup and support requests.",
     Role.INVENTORY_MANAGER: "Manages stock levels and inventory movements.",
-    Role.FINANCE_MANAGER: "Views orders, customers and sales figures (payments and refunds come with the payment integration).",
+    Role.FINANCE_MANAGER: "Manages payments, cash collections and refunds, and views financial reports.",
 }
 
 ROLE_ACCESS: dict[str, dict[str, str]] = {
     Role.SUPER_ADMIN: {m: MANAGE for m in MODULES},
     Role.STORE_MANAGER: {
         "dashboard": VIEW,
+        "orders": MANAGE,
+        "delivery": MANAGE,
+        "payments": VIEW,
         "products": MANAGE,
         "categories": MANAGE,
-        "orders": MANAGE,
         "inventory": MANAGE,
         "customers": MANAGE,
+        "support": MANAGE,
+        "promotions": MANAGE,
+        "reviews": MANAGE,
+        "content": MANAGE,
+        "reports": VIEW,
     },
-    Role.ORDER_MANAGER: {"dashboard": VIEW, "orders": MANAGE, "customers": VIEW, "products": VIEW},
-    Role.INVENTORY_MANAGER: {"dashboard": VIEW, "inventory": MANAGE, "products": VIEW, "categories": VIEW},
-    Role.FINANCE_MANAGER: {"dashboard": VIEW, "orders": VIEW, "customers": VIEW},
+    Role.ORDER_MANAGER: {
+        "dashboard": VIEW,
+        "orders": MANAGE,
+        "delivery": MANAGE,
+        "customers": VIEW,
+        "products": VIEW,
+        "support": MANAGE,
+    },
+    Role.INVENTORY_MANAGER: {"dashboard": VIEW, "inventory": MANAGE, "products": VIEW, "categories": VIEW, "reports": VIEW},
+    Role.FINANCE_MANAGER: {"dashboard": VIEW, "orders": VIEW, "customers": VIEW, "payments": MANAGE, "reports": VIEW},
 }
 
 

@@ -14,10 +14,29 @@ def adjust_stock(product: Product | int, change: int, reason: str, *, actor=None
     new_stock = locked.stock + change
     if new_stock < 0:
         raise ValidationError({"change": f"{locked.name} only has {locked.stock} in stock."})
+    before = locked.stock
     locked.stock = new_stock
     locked.save(update_fields=["stock", "updated_at"])
     if isinstance(product, Product):
         product.stock = new_stock
-    return StockMovement.objects.create(
+    movement = StockMovement.objects.create(
         product=locked, change=change, stock_after=new_stock, reason=reason, actor=actor, order=order, note=note[:255]
     )
+    _stock_alert(locked, before, new_stock)
+    return movement
+
+
+def _stock_alert(product: Product, before: int, after: int) -> None:
+    """Alert staff when stock drops to the low-stock level or runs out."""
+    from apps.notifications.services import notify
+
+    if after == 0 < before:
+        notify("out_of_stock", f"{product.name} is out of stock", f"SKU {product.sku}", link=f"/admin/products/{product.pk}", module="inventory")
+    elif after <= product.low_stock_threshold < before:
+        notify(
+            "low_stock",
+            f"{product.name} is low on stock",
+            f"{after} left (alert level {product.low_stock_threshold}). SKU {product.sku}",
+            link=f"/admin/products/{product.pk}",
+            module="inventory",
+        )

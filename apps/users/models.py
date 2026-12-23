@@ -4,6 +4,12 @@ from django.db import models
 from .roles import Role
 
 
+def new_token() -> str:
+    import secrets
+
+    return secrets.token_hex(16)
+
+
 class User(AbstractUser):
     """Customers and staff. Customers sign in with their email; username is set to the email.
 
@@ -33,6 +39,7 @@ class Subscriber(models.Model):
     """Newsletter ("Private Client List") sign-ups, including people without an account."""
 
     email = models.EmailField(unique=True)
+    token = models.CharField(max_length=32, unique=True, default=new_token, editable=False, help_text="For one-click unsubscribe links.")
     source = models.CharField(max_length=40, blank=True, help_text="Where they signed up, e.g. footer or signup.")
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)

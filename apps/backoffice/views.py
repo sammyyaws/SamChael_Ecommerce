@@ -426,6 +426,7 @@ class OrderAdminViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins
     """
 
     module = "orders"
+    action_modules = {"delivery": "delivery", "delivery_failed": "delivery", "record_payment": "payments", "refund": "payments"}
     lookup_field = "reference"
     http_method_names = ["get", "post", "patch"]
 
@@ -435,7 +436,7 @@ class OrderAdminViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins
     def get_queryset(self):
         qs = Order.objects.select_related("user").annotate(item_count=Coalesce(Sum("items__quantity"), 0))
         if self.action != "list":
-            return qs.prefetch_related("items__bundle", "events__actor")
+            return qs.select_related("rider", "handed_over_by").prefetch_related("items__bundle", "events__actor", "payments__recorded_by")
         p = self.request.query_params
         if statuses := [x for x in p.getlist("status") if x]:
             qs = qs.filter(status__in=statuses)
@@ -469,7 +470,16 @@ class OrderAdminViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins
         ser.is_valid(raise_exception=True)
         d = ser.validated_data
         before = order.get_status_display()
-        order = change_status(order, d["status"], actor=request.user, note=d["note"], restock=d["restock"])
+        order = change_status(
+            order,
+            d["status"],
+            actor=request.user,
+            note=d["note"],
+            restock=d["restock"],
+            pickup_code=d["pickup_code"],
+            collected_by=d["collected_by"],
+            received_by=d["received_by"],
+        )
         record(
             request,
             "status",
@@ -478,7 +488,64 @@ class OrderAdminViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins
             obj=order,
             changes={"status": [before, order.get_status_display()], "note": d["note"]},
         )
-        return Response(s.AdminOrderDetailSerializer(self.get_queryset().get(pk=order.pk), context={"request": request}).data)
+        return self._detail(order)
+
+    def _detail(self, order):
+        return Response(s.AdminOrderDetailSerializer(self.get_queryset().get(pk=order.pk), context={"request": self.request}).data)
+
+    @action(detail=True, methods=["patch"], url_path="delivery")
+    def delivery(self, request, reference=None):
+        """Assign a rider and tracking details."""
+        order = self.get_object()
+        if order.is_pickup:
+            raise ValidationError({"detail": "This is a pickup order."})
+        ser = s.DeliveryUpdateSerializer(order, data=request.data, partial=True)
+        ser.is_valid(raise_exception=True)
+        changes = diff(order, ser.validated_data, ["rider", "tracking_number", "tracking_url"])
+        ser.save()
+        record(request, "update", "delivery", f"Updated delivery details for {order.reference}", obj=order, changes=changes)
+        return self._detail(order)
+
+    @action(detail=True, methods=["post"], url_path="delivery/failed")
+    def delivery_failed(self, request, reference=None):
+        """Record a failed delivery attempt. The order stays shipped so it can be retried."""
+        from apps.orders.models import OrderStatusEvent
+
+        order = self.get_object()
+        if order.status != Order.Status.SHIPPED:
+            raise ValidationError({"detail": "Only shipped orders can have a failed delivery."})
+        note = str(request.data.get("note", ""))[:200]
+        Order.objects.filter(pk=order.pk).update(failed_deliveries=F("failed_deliveries") + 1)
+        OrderStatusEvent.objects.create(order=order, from_status=order.status, to_status=order.status, note=f"Delivery attempt failed: {note}".strip(": "), actor=request.user)
+        record(request, "update", "delivery", f"Failed delivery for {order.reference}: {note}", obj=order)
+        return self._detail(order)
+
+    @action(detail=True, methods=["post"], url_path="record-payment")
+    def record_payment(self, request, reference=None):
+        """Record cash collected on delivery or pickup, or a bank transfer."""
+        from apps.payments.services import record_offline_payment
+
+        order = self.get_object()
+        ser = s.RecordPaymentSerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        payment = record_offline_payment(order, actor=request.user, method=ser.validated_data["method"], note=ser.validated_data["note"])
+        record(request, "payment", "payments", f"Recorded {payment.get_provider_display().lower()} payment of {payment.amount} for {order.reference}", obj=order)
+        return self._detail(order)
+
+    @action(detail=True, methods=["post"])
+    def refund(self, request, reference=None):
+        from apps.payments.paystack import PaystackError
+        from apps.payments.services import refund_order
+
+        order = self.get_object()
+        ser = s.RefundSerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        try:
+            refund = refund_order(order, actor=request.user, amount=ser.validated_data.get("amount"), note=ser.validated_data["note"])
+        except PaystackError as e:
+            raise ValidationError({"detail": f"Paystack refused the refund: {e}"})
+        record(request, "refund", "payments", f"Refunded {refund.amount} on {order.reference}", obj=order, changes={"amount": str(refund.amount), "note": ser.validated_data["note"]})
+        return self._detail(order)
 
 
 # ---------- Customers ----------

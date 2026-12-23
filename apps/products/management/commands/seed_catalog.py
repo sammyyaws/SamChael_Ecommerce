@@ -114,8 +114,17 @@ class Command(BaseCommand):
             )
 
         from apps.orders.models import PromoCode
+        from apps.store.models import DeliveryZone, PickupLocation, StoreSettings
 
         PromoCode.objects.get_or_create(code="WELCOME10", defaults={"percent_off": 10})
+        StoreSettings.get()
+        # Demo delivery options: edit or replace them under Delivery & Pickup in the dashboard.
+        for i, (name, fee, days) in enumerate([("Accra & Tema", "30.00", "1–2 business days"), ("Kumasi", "50.00", "2–3 business days"), ("Rest of Ghana", "70.00", "3–5 business days")]):
+            DeliveryZone.objects.get_or_create(name=name, defaults={"fee": Decimal(fee), "estimated_days": days, "position": i})
+        PickupLocation.objects.get_or_create(
+            name="SamChael Studio (demo)",
+            defaults={"address": "Set your real address in the dashboard", "city": "Accra", "opening_hours": "Mon–Sat 10am–6pm"},
+        )
 
         self.stdout.write(
             self.style.SUCCESS(

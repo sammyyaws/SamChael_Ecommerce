@@ -68,6 +68,12 @@ class LoginView(APIView):
         if user is None:
             return Response({"detail": "Invalid email or password."}, status=status.HTTP_400_BAD_REQUEST)
         login(request, user)
+        from apps.store.models import StoreSettings
+
+        from .roles import access_for
+
+        if access_for(user):  # staff sessions expire sooner (Store settings → security)
+            request.session.set_expiry(StoreSettings.get().staff_session_hours * 3600)
         return Response(user_payload(user))
 
 
@@ -148,3 +154,16 @@ class PasswordResetConfirmView(APIView):
         user.set_password(data["password"])
         user.save(update_fields=["password"])
         return Response({"detail": "Your password has been reset. You can now sign in."})
+
+
+class UnsubscribeView(APIView):
+    """GET /api/newsletter/unsubscribe/?token=… (the link in promotional emails)."""
+
+    permission_classes = [permissions.AllowAny]
+
+    def get(self, request):
+        from django.http import HttpResponse
+
+        updated = Subscriber.objects.filter(token=request.query_params.get("token", "")).update(is_active=False)
+        message = "You've been unsubscribed." if updated else "That unsubscribe link isn't valid."
+        return HttpResponse(f"<!doctype html><title>Unsubscribe</title><p style='font-family:sans-serif;margin:3rem'>{message}</p>")

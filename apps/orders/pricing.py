@@ -1,10 +1,9 @@
 """Server-side pricing. The browser's totals are only a preview; these are the ones that count.
 
-The rules mirror the frontend cart (src/store/slices/cartSlice.ts):
   subtotal  = sum(unit price × quantity), bundle prices already discounted
-  discount  = subtotal × promo %
-  shipping  = 0 if (subtotal − discount) ≥ free threshold, else the flat rate
-  tax       = (subtotal − discount) × tax rate
+  discount  = promo code discount on the lines it applies to (percentage, capped, or a fixed amount)
+  shipping  = pickup: 0. delivery: the zone's fee, or 0 at/above the zone's (or store's) free-delivery threshold
+  tax       = (subtotal − discount) × the store's tax rate
   total     = subtotal − discount + shipping + tax
 """
 
@@ -54,10 +53,15 @@ class Quote:
     total: Decimal
     promo: PromoCode | None = None
     warnings: list[str] = field(default_factory=list)
+    fulfilment: str = "delivery"
+    zone: object | None = None
+    pickup: object | None = None
+    currency: str = "USD"
 
     def as_dict(self) -> dict:
         return {
-            "currency": settings.STORE["CURRENCY"],
+            "currency": self.currency,
+            "fulfilment": self.fulfilment,
             "subtotal": float(self.subtotal),
             "discount": float(self.discount),
             "shipping": float(self.shipping),
@@ -72,7 +76,9 @@ def find_promo(code: str | None, subtotal: Decimal) -> PromoCode | None:
     """Return the promo for `code`, raising a ValidationError if it can't be used."""
     if not code:
         return None
-    promo = PromoCode.objects.filter(code=code.strip().upper()).first()
+    promo = (
+        PromoCode.objects.select_related("campaign").prefetch_related("products", "categories").filter(code=code.strip().upper()).first()
+    )
     if promo is None:
         raise ValidationError({"promo_code": "That code isn't valid."})
     if problem := promo.problem(subtotal):
@@ -93,7 +99,14 @@ def _check_options(product: Product, chosen: dict) -> dict:
     return {name: chosen[name] for name in available}
 
 
-def build_quote(items: list[dict], promo_code: str | None = None, products: dict[int, Product] | None = None) -> Quote:
+def build_quote(
+    items: list[dict],
+    promo_code: str | None = None,
+    products: dict[int, Product] | None = None,
+    fulfilment: str = "delivery",
+    zone_id: int | None = None,
+    pickup_id: int | None = None,
+) -> Quote:
     """
     items: [{"product_id": int, "quantity": int, "options": {name: value}, "bundle_id": int | None}]
     products: optional pre-fetched (e.g. row-locked) products keyed by id.
@@ -103,7 +116,7 @@ def build_quote(items: list[dict], promo_code: str | None = None, products: dict
 
     ids = {i["product_id"] for i in items}
     if products is None:
-        products = {p.pk: p for p in Product.objects.active().filter(pk__in=ids).prefetch_related("options")}
+        products = {p.pk: p for p in Product.objects.active().filter(pk__in=ids).select_related("category").prefetch_related("options")}
     missing = ids - set(products)
     if missing:
         raise ValidationError({"items": "Some items in your bag are no longer available. Please remove them and try again."})
@@ -140,18 +153,74 @@ def build_quote(items: list[dict], promo_code: str | None = None, products: dict
                 warnings.append(f"Bundle price no longer applies to {product.name}; charged at the regular price.")
         lines.append(PricedLine(product=product, quantity=quantity, options=options, unit_price=unit_price, bundle=bundle))
 
+    from apps.store.models import StoreSettings
+
+    store = StoreSettings.get()
     subtotal = money(sum((line.line_total for line in lines), Decimal(0)))
     promo = find_promo(promo_code, subtotal)
-    discount = money(subtotal * promo.percent_off / 100) if promo else Decimal("0.00")
+    discount = promo_discount(promo, lines) if promo else Decimal("0.00")
     after_discount = subtotal - discount
-    shipping = (
-        Decimal("0.00")
-        if after_discount == 0 or after_discount >= store_setting("FREE_SHIPPING_THRESHOLD")
-        else money(store_setting("FLAT_SHIPPING"))
-    )
-    tax = money(after_discount * store_setting("TAX_RATE"))
+    zone, pickup = resolve_fulfilment(fulfilment, zone_id, pickup_id)
+    shipping = delivery_fee(store, fulfilment, zone, after_discount)
+    tax = money(after_discount * store.tax_rate)
     total = money(after_discount + shipping + tax)
-    return Quote(lines, subtotal, discount, shipping, tax, total, promo, warnings)
+    return Quote(lines, subtotal, discount, shipping, tax, total, promo, warnings, fulfilment, zone, pickup, store.currency)
 
 
 __all__ = ["MAX_QUANTITY", "Quote", "build_quote", "find_promo", "money"]
+
+
+def promo_discount(promo: PromoCode, lines: list[PricedLine]) -> Decimal:
+    """The discount a code gives on these lines. Limited codes only count the products or categories they cover."""
+    product_ids = {p.pk for p in promo.products.all()}
+    category_ids = {c.pk for c in promo.categories.all()}
+    if product_ids or category_ids:
+        eligible = [
+            ln
+            for ln in lines
+            if ln.product.pk in product_ids or ln.product.category_id in category_ids or ln.product.category.parent_id in category_ids
+        ]
+    else:
+        eligible = lines
+    base = money(sum((ln.line_total for ln in eligible), Decimal(0)))
+    if base == 0:
+        raise ValidationError({"promo_code": "That code doesn't apply to anything in your bag."})
+    if promo.discount_type == PromoCode.DiscountType.FIXED:
+        return min(money(promo.amount_off or 0), base)
+    discount = money(base * (promo.percent_off or 0) / 100)
+    if promo.max_discount is not None:
+        discount = min(discount, money(promo.max_discount))
+    return discount
+
+
+def delivery_fee(store, fulfilment: str, zone, after_discount: Decimal) -> Decimal:
+    if fulfilment == "pickup" or after_discount == 0:
+        return Decimal("0.00")
+    if zone is None:  # no zones configured: flat fee from settings
+        threshold = store.free_shipping_threshold
+        flat = money(store_setting("FLAT_SHIPPING"))
+        return Decimal("0.00") if threshold is not None and after_discount >= threshold else flat
+    threshold = zone.free_over if zone.free_over is not None else store.free_shipping_threshold
+    if threshold is not None and after_discount >= threshold:
+        return Decimal("0.00")
+    return money(zone.fee)
+
+
+def resolve_fulfilment(fulfilment: str, zone_id=None, pickup_id=None):
+    """Check the delivery zone or pickup location the shopper chose. Returns (zone, pickup)."""
+    from apps.store.models import DeliveryZone, PickupLocation, StoreSettings
+
+    if fulfilment == "pickup":
+        if not StoreSettings.get().allow_pickup:
+            raise ValidationError({"fulfilment_method": "Store pickup isn't available right now."})
+        pickup = PickupLocation.objects.filter(pk=pickup_id, is_active=True).first() if pickup_id else None
+        if pickup is None:
+            raise ValidationError({"pickup_location": "Choose where you'll collect your order."})
+        return None, pickup
+    zones = DeliveryZone.objects.filter(is_active=True)
+    if not zones.exists():
+        return None, None
+    zone = zones.filter(pk=zone_id).first() if zone_id else None
+    if zone is None:
+        raise ValidationError({"delivery_zone": "Choose your delivery area."})
+    return zone, None

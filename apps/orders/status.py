@@ -36,8 +36,8 @@ def allowed_next(order: Order) -> list[str]:
         options = [s for s in options if s not in (S.READY_FOR_PICKUP, S.PICKED_UP)]
     else:
         options = [s for s in options if s not in (S.SHIPPED, S.DELIVERED)]
-    # Refunds need a payment to refund.
-    if order.payment_status != Order.PaymentStatus.PAID:
+    # Refunds need a payment to refund (use the refund action, which moves the order here when it's a full refund).
+    if order.amount_paid <= 0:
         options = [s for s in options if s != S.REFUNDED]
     return options
 
@@ -47,12 +47,27 @@ def record_created(order: Order, actor=None) -> None:
 
 
 @transaction.atomic
-def change_status(order: Order, to_status: str, *, actor=None, note: str = "", restock: bool = True) -> Order:
+def change_status(
+    order: Order,
+    to_status: str,
+    *,
+    actor=None,
+    note: str = "",
+    restock: bool = True,
+    pickup_code: str = "",
+    collected_by: str = "",
+    received_by: str = "",
+) -> Order:
     """
     Move an order to `to_status` if allowed.
     Cancelling puts the items back in stock. Returning puts them back too unless restock=False
     (e.g. damaged goods). Refunding marks the payment refunded.
+    Ready for pickup creates the customer's pickup code; picking up needs that code.
     """
+    from django.utils import timezone
+
+    from apps.notifications.services import customer_status_update, notify
+
     order = Order.objects.select_for_update().get(pk=order.pk)
     if to_status not in allowed_next(order):
         raise ValidationError(
@@ -71,6 +86,33 @@ def change_status(order: Order, to_status: str, *, actor=None, note: str = "", r
     if to_status == S.REFUNDED:
         order.payment_status = Order.PaymentStatus.REFUNDED
         fields.append("payment_status")
+    if to_status == S.READY_FOR_PICKUP and not order.pickup_code:
+        from .models import new_pickup_code
+
+        order.pickup_code = new_pickup_code()
+        fields.append("pickup_code")
+    if to_status == S.PICKED_UP:
+        if not pickup_code or pickup_code.strip() != order.pickup_code:
+            raise ValidationError({"pickup_code": "That pickup code doesn't match this order."})
+        order.collected_at = timezone.now()
+        order.collected_by = (collected_by or order.full_name)[:80]
+        order.handed_over_by = actor
+        fields += ["collected_at", "collected_by", "handed_over_by"]
+    if to_status == S.DELIVERED:
+        order.delivered_at = timezone.now()
+        order.received_by = received_by[:80]
+        fields += ["delivered_at", "received_by"]
     order.save(update_fields=fields)
     OrderStatusEvent.objects.create(order=order, from_status=from_status, to_status=to_status, note=note[:255], actor=actor)
+
+    if to_status == S.CANCELLED:
+        notify(
+            "cancellation",
+            f"Order {order.reference} cancelled",
+            note or ("Cancelled automatically" if actor is None else f"Cancelled by {actor.email}"),
+            link=f"/admin/orders/{order.reference}",
+            module="orders",
+            order=order,
+        )
+    transaction.on_commit(lambda: customer_status_update(order, to_status, note))
     return order
