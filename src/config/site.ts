@@ -11,6 +11,8 @@ export interface FooterColumn {
 
 export const siteConfig = {
   name: "SamChael",
+  /** Public address of the store, used for links in the sitemap and when shared on social media. */
+  url: (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(/\/$/, ""),
   wordmark: "SAMCHAEL",
   description:
     "Curated HD lace wigs, waterproof 18k vermeil jewelry, sapphire timepieces, and full-grain leather bags.",
