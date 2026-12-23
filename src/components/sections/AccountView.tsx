@@ -1,6 +1,7 @@
 "use client";
 
 import { useMutation, useQuery } from "@tanstack/react-query";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Badge, Button, Card, Container, EmptyState, SectionHeader, Skeleton } from "@/components/ui";
 import { formatPrice } from "@/lib/utils";
@@ -10,19 +11,27 @@ import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { selectUser, signOut } from "@/store/slices/authSlice";
 import type { Order } from "@/types";
 
-const statusTone: Record<Order["status"], "neutral" | "secondary" | "success"> = {
-  pending: "neutral",
+const statusTone: Record<Order["status"], "neutral" | "secondary" | "success" | "warning" | "danger" | "muted"> = {
+  pending: "warning",
   confirmed: "secondary",
+  processing: "secondary",
+  ready: "secondary",
   shipped: "secondary",
+  ready_for_pickup: "secondary",
   delivered: "success",
-  cancelled: "neutral",
+  picked_up: "success",
+  cancelled: "danger",
+  returned: "muted",
+  refunded: "muted",
 };
 
 function OrderRow({ order }: { order: Order }) {
   return (
     <Card padding="lg" className="flex flex-col gap-gutter-sm sm:flex-row sm:items-center sm:justify-between">
       <div>
-        <p className="font-mono text-mono-md">{order.reference}</p>
+        <Link href={`/track?reference=${order.reference}`} className="font-mono text-mono-md hover:underline">
+          {order.reference}
+        </Link>
         <p className="text-body-sm text-on-surface-variant">
           {new Date(order.createdAt).toLocaleDateString()} · {order.items.reduce((n, i) => n + i.quantity, 0)} items
         </p>

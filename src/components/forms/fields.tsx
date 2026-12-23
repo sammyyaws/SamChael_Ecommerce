@@ -117,21 +117,23 @@ export interface RadioCardOption {
   label: string;
   icon?: ReactNode;
   description?: string;
+  /** Extra text on the right, e.g. a price. */
+  aside?: ReactNode;
 }
 export interface RadioCardGroupProps {
   name: string;
   label?: string;
   options: RadioCardOption[];
-  columns?: 2 | 3 | 4;
+  columns?: 1 | 2 | 3 | 4;
   className?: string;
 }
-const radioCols = { 2: "sm:grid-cols-2", 3: "sm:grid-cols-3", 4: "sm:grid-cols-4" };
+const radioCols = { 1: "", 2: "sm:grid-cols-2", 3: "sm:grid-cols-3", 4: "sm:grid-cols-4" };
 export function RadioCardGroup({ name, label, options, columns = 3, className }: RadioCardGroupProps) {
   const [field, meta, helpers] = useField<string>(name);
   return (
     <fieldset className={className}>
       {label && <legend className="mb-gutter-xs text-label-md text-on-surface">{label}</legend>}
-      <div role="radiogroup" className={cn("grid grid-cols-1 gap-gutter-sm", radioCols[columns])}>
+      <div role="radiogroup" aria-label={label} className={cn("grid grid-cols-1 gap-gutter-sm", radioCols[columns])}>
         {options.map((o) => {
           const selected = field.value === o.value;
           return (
@@ -142,14 +144,21 @@ export function RadioCardGroup({ name, label, options, columns = 3, className }:
               aria-checked={selected}
               onClick={() => helpers.setValue(o.value)}
               className={cn(
-                "flex items-center justify-center gap-gutter-xs rounded-sm border px-3 py-3 text-label-md transition-colors cursor-pointer",
+                "flex items-center gap-gutter-xs rounded-sm border px-3 py-3 text-label-md transition-colors cursor-pointer",
+                o.description || o.aside ? "justify-between text-left" : "justify-center",
                 selected
                   ? "border-primary bg-surface-container-low text-primary"
                   : "border-outline-variant bg-surface-container-lowest text-on-surface hover:border-primary",
               )}
             >
-              {o.icon && <span aria-hidden className="flex text-title-md">{o.icon}</span>}
-              <span>{o.label}</span>
+              <span className="flex items-center gap-gutter-xs">
+                {o.icon && <span aria-hidden className="flex text-title-md">{o.icon}</span>}
+                <span className="flex flex-col">
+                  <span>{o.label}</span>
+                  {o.description && <span className="text-body-sm font-normal text-on-surface-variant">{o.description}</span>}
+                </span>
+              </span>
+              {o.aside && <span className="shrink-0 font-mono text-mono-md text-on-surface">{o.aside}</span>}
             </button>
           );
         })}

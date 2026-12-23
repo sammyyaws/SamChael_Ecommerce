@@ -27,15 +27,25 @@ export const checkoutSchema = Yup.object({
   guestCheckout: Yup.boolean().default(true),
   firstName: Yup.string().trim().required("First name is required"),
   lastName: Yup.string().trim().required("Last name is required"),
-  street: Yup.string().trim().required("Street address is required"),
-  city: Yup.string().trim().required("City is required"),
-  postalCode: Yup.string().trim().required("Postal code is required"),
+  fulfilmentMethod: Yup.mixed<"delivery" | "pickup">().oneOf(["delivery", "pickup"]).required(),
+  /** Zone id, or "none" when the store has no delivery zones set up. */
+  deliveryZone: Yup.string().default("").when("fulfilmentMethod", {
+    is: "delivery",
+    then: (s) => s.required("Choose your delivery area"),
+  }),
+  pickupLocation: Yup.string().default("").when("fulfilmentMethod", {
+    is: "pickup",
+    then: (s) => s.required("Choose where you'll collect your order"),
+  }),
+  street: Yup.string().trim().default("").when("fulfilmentMethod", { is: "delivery", then: (s) => s.required("Street address is required") }),
+  city: Yup.string().trim().default("").when("fulfilmentMethod", { is: "delivery", then: (s) => s.required("City is required") }),
+  postalCode: Yup.string().trim().default(""),
   phone: Yup.string()
     .trim()
     .matches(/^\+?[\d\s-]{7,20}$/, "Enter a valid phone number")
     .required("Phone number is required"),
-  paymentMethod: Yup.mixed<"card" | "momo" | "bnpl">()
-    .oneOf(["card", "momo", "bnpl"])
+  paymentMethod: Yup.mixed<"card" | "momo" | "cash_delivery" | "cash_pickup">()
+    .oneOf(["card", "momo", "cash_delivery", "cash_pickup"], "Choose a payment method")
     .required("Choose a payment method"),
 });
 export type CheckoutValues = Yup.InferType<typeof checkoutSchema>;
@@ -58,3 +68,9 @@ export const resetPasswordSchema = Yup.object({
     .required("Confirm your new password"),
 });
 export type ResetPasswordValues = Yup.InferType<typeof resetPasswordSchema>;
+
+export const trackSchema = Yup.object({
+  reference: Yup.string().trim().required("Enter your order reference"),
+  email,
+});
+export type TrackValues = Yup.InferType<typeof trackSchema>;

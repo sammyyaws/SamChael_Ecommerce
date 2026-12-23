@@ -7,9 +7,13 @@ export interface CartState {
   items: CartItem[];
   promoCode: string | null;
   promoPercent: number;
+  /** Fixed discount (fixed-amount codes, or a code limited to some products, as priced by the server). */
+  promoAmount?: number;
+  /** Cap on a percentage discount. */
+  promoMax?: number | null;
 }
 
-const initialState: CartState = { items: [], promoCode: null, promoPercent: 0 };
+const initialState: CartState = { items: [], promoCode: null, promoPercent: 0, promoAmount: 0, promoMax: null };
 
 export interface AddToCartPayload {
   product: Product;
@@ -58,13 +62,17 @@ const cartSlice = createSlice({
     removeFromCart(state, action: PayloadAction<string>) {
       state.items = state.items.filter((i) => i.key !== action.payload);
     },
-    applyPromo(state, action: PayloadAction<{ code: string; percent: number }>) {
+    applyPromo(state, action: PayloadAction<{ code: string; percent?: number; amount?: number; max?: number | null }>) {
       state.promoCode = action.payload.code;
-      state.promoPercent = action.payload.percent;
+      state.promoPercent = action.payload.percent ?? 0;
+      state.promoAmount = action.payload.amount ?? 0;
+      state.promoMax = action.payload.max ?? null;
     },
     clearPromo(state) {
       state.promoCode = null;
       state.promoPercent = 0;
+      state.promoAmount = 0;
+      state.promoMax = null;
     },
     clearCart() {
       return initialState;
@@ -83,10 +91,11 @@ export const selectCartCount = createSelector(selectCartItems, (items) =>
   items.reduce((n, i) => n + i.quantity, 0),
 );
 export const selectCartTotals = createSelector(
-  [selectCartItems, (s: WithCart) => s.cart.promoPercent],
-  (items, promoPercent) => {
+  [selectCartItems, (s: WithCart) => s.cart.promoPercent, (s: WithCart) => s.cart.promoAmount ?? 0, (s: WithCart) => s.cart.promoMax ?? null],
+  (items, promoPercent, promoAmount, promoMax) => {
     const subtotal = roundMoney(items.reduce((sum, i) => sum + i.price * i.quantity, 0));
-    const discount = roundMoney((subtotal * promoPercent) / 100);
+    const percentOff = roundMoney((subtotal * promoPercent) / 100);
+    const discount = Math.min(subtotal, promoAmount ? promoAmount : promoMax != null ? Math.min(percentOff, promoMax) : percentOff);
     const afterDiscount = subtotal - discount;
     const shipping = afterDiscount >= siteConfig.freeShippingThreshold || afterDiscount === 0 ? 0 : 15;
     const tax = roundMoney(afterDiscount * siteConfig.taxRate);

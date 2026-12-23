@@ -137,12 +137,37 @@ export interface OrderLine {
   lineTotal: number;
 }
 
+export type PaymentMethod = "card" | "momo" | "cash_delivery" | "cash_pickup";
+export type Fulfilment = "delivery" | "pickup";
+
 export interface Order {
   reference: string;
-  status: "pending" | "confirmed" | "shipped" | "delivered" | "cancelled";
+  status:
+    | "pending"
+    | "confirmed"
+    | "processing"
+    | "ready"
+    | "shipped"
+    | "ready_for_pickup"
+    | "delivered"
+    | "picked_up"
+    | "cancelled"
+    | "returned"
+    | "refunded";
   statusLabel: string;
-  paymentMethod: "card" | "momo" | "bnpl";
-  paymentStatus: "unpaid" | "paid" | "refunded";
+  paymentMethod: PaymentMethod | "bnpl";
+  paymentMethodLabel?: string;
+  paymentStatus: "unpaid" | "pending" | "paid" | "failed" | "partially_refunded" | "refunded";
+  paymentStatusLabel?: string;
+  fulfilment?: Fulfilment;
+  deliveryZone?: string | null;
+  pickupLocation?: { name: string; address: string; openingHours: string } | null;
+  pickupCode?: string | null;
+  trackingNumber?: string | null;
+  trackingUrl?: string | null;
+  timeline?: { status: string; label: string; at: string }[];
+  /** Set when the order is paid online: where to send the shopper, or why the payment couldn't start. */
+  payment?: { authorizationUrl?: string; reference?: string; error?: string } | null;
   email: string;
   currency: string;
   subtotal: number;
@@ -154,4 +179,62 @@ export interface Order {
   createdAt: string;
   items: OrderLine[];
   warnings?: string[];
+}
+
+export interface DeliveryZone {
+  id: number;
+  name: string;
+  areas: string;
+  fee: number;
+  freeOver: number | null;
+  estimatedDays: string;
+}
+
+export interface PickupLocation {
+  id: number;
+  name: string;
+  address: string;
+  city: string;
+  phone: string;
+  openingHours: string;
+  instructions: string;
+}
+
+export interface StoreInfo {
+  name: string;
+  tagline: string;
+  logo: string | null;
+  contact: { email: string; phone: string; whatsapp: string; address: string; hours: string; instagram: string; tiktok: string };
+  currency: string;
+  taxRate: number;
+  taxLabel: string;
+  freeShippingThreshold: number | null;
+  deliveryZones: DeliveryZone[];
+  pickupLocations: PickupLocation[];
+  paymentMethods: { card: boolean; momo: boolean; cashOnDelivery: boolean; cashOnPickup: boolean };
+}
+
+export interface Quote {
+  currency: string;
+  fulfilment: Fulfilment;
+  subtotal: number;
+  discount: number;
+  shipping: number;
+  tax: number;
+  total: number;
+  promoCode: string | null;
+  warnings: string[];
+}
+
+export interface PaymentResult {
+  reference: string;
+  status: "pending" | "success" | "failed" | "abandoned" | "reversed";
+  message: string;
+  orderReference: string;
+  orderStatus: Order["status"];
+  paymentStatus: Order["paymentStatus"];
+  total: number;
+  currency: string;
+  email: string;
+  detail?: string;
 }

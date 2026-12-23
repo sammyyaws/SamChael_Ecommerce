@@ -54,7 +54,8 @@ export function CartLineItem({ item, editable = true }: { item: CartItem; editab
 }
 
 /* ---------- FreeShippingProgress ---------- */
-export function FreeShippingProgress({ subtotal, threshold = siteConfig.freeShippingThreshold }: { subtotal: number; threshold?: number }) {
+export function FreeShippingProgress({ subtotal, threshold = siteConfig.freeShippingThreshold }: { subtotal: number; threshold?: number | null }) {
+  if (!threshold) return null;
   const pct = Math.min(100, (subtotal / threshold) * 100);
   const unlocked = subtotal >= threshold;
   return (
@@ -64,12 +65,12 @@ export function FreeShippingProgress({ subtotal, threshold = siteConfig.freeShip
         <p className="text-body-md">
           {unlocked ? (
             <>
-              You’ve unlocked <strong className="font-semibold">Complimentary Express Shipping</strong> (orders over{" "}
+              You’ve unlocked <strong className="font-semibold">Free delivery</strong> (orders over{" "}
               {formatPrice(threshold)}).
             </>
           ) : (
             <>
-              Add <strong className="font-semibold">{formatPrice(threshold - subtotal)}</strong> more for complimentary express shipping.
+              Add <strong className="font-semibold">{formatPrice(threshold - subtotal)}</strong> more for free delivery.
             </>
           )}
         </p>
@@ -93,7 +94,8 @@ export function FreeShippingProgress({ subtotal, threshold = siteConfig.freeShip
 export function PromoCodeForm() {
   const dispatch = useAppDispatch();
   const applied = useAppSelector((s) => s.cart.promoCode);
-  const subtotal = useAppSelector((s) => s.cart.items.reduce((n, i) => n + i.price * i.quantity, 0));
+  const items = useAppSelector((s) => s.cart.items);
+  const subtotal = items.reduce((n, i) => n + i.price * i.quantity, 0);
   if (applied) {
     return (
       <div className="flex items-center justify-between text-body-sm">
@@ -113,8 +115,10 @@ export function PromoCodeForm() {
       onSubmit={async ({ code }, { setStatus }) => {
         setStatus(undefined);
         try {
-          const promo = await checkPromo(code, subtotal);
-          dispatch(applyPromo({ code: promo.code, percent: promo.percentOff }));
+          const promo = await checkPromo(code, subtotal, items);
+          // Codes limited to some products, or fixed amounts, are stored as the amount the server worked out.
+          if (promo.discountType === "fixed" || promo.limited) dispatch(applyPromo({ code: promo.code, amount: promo.discount ?? promo.amountOff ?? 0 }));
+          else dispatch(applyPromo({ code: promo.code, percent: promo.percentOff ?? 0, max: promo.maxDiscount }));
         } catch (e) {
           setStatus({ error: e instanceof Error && !("status" in e) ? e.message : apiErrorMessage(e, "That code isn't valid.") });
         }
@@ -139,6 +143,11 @@ export interface OrderSummaryProps {
   children?: ReactNode;
   title?: string;
   className?: string;
+  /** Label for the delivery line, e.g. "Delivery (Kumasi)" or "Store pickup". */
+  shippingLabel?: string;
+  taxLabel?: string;
+  /** Shown while the server works out the totals. */
+  updating?: boolean;
 }
 
 function Row({ label, value, className }: { label: ReactNode; value: ReactNode; className?: string }) {
@@ -150,7 +159,17 @@ function Row({ label, value, className }: { label: ReactNode; value: ReactNode; 
   );
 }
 
-export function OrderSummary({ items, totals, editable = true, children, title = "Order Summary", className }: OrderSummaryProps) {
+export function OrderSummary({
+  items,
+  totals,
+  editable = true,
+  children,
+  title = "Order Summary",
+  className,
+  shippingLabel = "Delivery",
+  taxLabel = "Tax",
+  updating,
+}: OrderSummaryProps) {
   const count = items.reduce((n, i) => n + i.quantity, 0);
   return (
     <Card as="aside" padding="xl" className={cn("flex flex-col gap-gutter-lg", className)}>
@@ -176,14 +195,13 @@ export function OrderSummary({ items, totals, editable = true, children, title =
       <div className="flex flex-col gap-gutter-xs border-t border-outline-variant pt-gutter-sm">
         <Row label="Subtotal" value={formatPrice(totals.subtotal)} />
         {totals.discount > 0 && <Row label="Discount" value={`−${formatPrice(totals.discount)}`} className="text-success" />}
-        <Row
-          label="Express Shipping"
-          value={totals.shipping === 0 ? <span className="text-success">Complimentary</span> : formatPrice(totals.shipping)}
-        />
-        <Row label="Estimated Duties & Tax" value={formatPrice(totals.tax)} />
+        <Row label={shippingLabel} value={totals.shipping === 0 ? <span className="text-success">Free</span> : formatPrice(totals.shipping)} />
+        <Row label={taxLabel} value={formatPrice(totals.tax)} />
         <div className="mt-gutter-xs flex justify-between border-t border-outline-variant pt-gutter-sm">
           <span className="font-display text-headline-sm">Total</span>
-          <span className="font-mono text-headline-sm tabular-nums">{formatPrice(totals.total)}</span>
+          <span className={cn("font-mono text-headline-sm tabular-nums transition-opacity", updating && "opacity-50")} aria-busy={updating}>
+            {formatPrice(totals.total)}
+          </span>
         </div>
       </div>
 
