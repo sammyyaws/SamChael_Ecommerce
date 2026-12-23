@@ -3,6 +3,26 @@
 import { api, ApiError, toQueryString } from "@/lib/api";
 import type {
   ActivityEntry,
+  AdminFaq,
+  AdminNotification,
+  AdminPayment,
+  AdminReview,
+  Announcement,
+  Banner,
+  Broadcast,
+  Campaign,
+  CmsPage,
+  DeliveryZone,
+  PaymentSummary,
+  PickupLocation,
+  PickupLookup,
+  PromoCode,
+  ReportData,
+  ReviewStat,
+  Rider,
+  StoreSettingsData,
+  Ticket,
+  TicketDetail,
   AdminCategory,
   AdminCustomer,
   AdminCustomerDetail,
@@ -41,6 +61,16 @@ async function upload<T>(path: string, form: FormData, method: "POST" | "PATCH" 
   const data = await res.json().catch(() => null);
   if (!res.ok) throw new ApiError(res.status, data);
   return data as T;
+}
+
+/** List/create/update/delete for a simple, unpaginated admin collection. */
+function crud<T>(path: string) {
+  return {
+    list: () => get<T[]>(path),
+    create: (body: Record<string, unknown>) => send<T>("POST", path, body),
+    update: (id: number, body: Record<string, unknown>) => send<T>("PATCH", `${path}${id}/`, body),
+    remove: (id: number) => send<void>("DELETE", `${path}${id}/`),
+  };
 }
 
 export const adminApi = {
@@ -95,4 +125,85 @@ export const adminApi = {
   sendStaffReset: (id: number) => send<{ detail: string }>("POST", `/staff/${id}/send-reset/`),
 
   activity: (params: Params) => get<Page<ActivityEntry>>("/activity/", params),
+
+  /* Order delivery & payment */
+  updateDelivery: (ref: string, body: { rider?: number | null; tracking_number?: string; tracking_url?: string }) =>
+    send<AdminOrderDetail>("PATCH", `/orders/${ref}/delivery/`, body),
+  failedDelivery: (ref: string, note: string) => send<AdminOrderDetail>("POST", `/orders/${ref}/delivery/failed/`, { note }),
+  recordPayment: (ref: string, body: { method: "cash" | "bank"; note?: string }) => send<AdminOrderDetail>("POST", `/orders/${ref}/record-payment/`, body),
+  refundOrder: (ref: string, body: { amount?: string | null; note?: string }) => send<AdminOrderDetail>("POST", `/orders/${ref}/refund/`, body),
+  changeOrderStatusFull: (ref: string, body: Record<string, unknown>) => send<AdminOrderDetail>("POST", `/orders/${ref}/status/`, body),
+
+  /* Delivery & pickup */
+  riders: crud<Rider>("/riders/"),
+  zones: crud<DeliveryZone>("/delivery-zones/"),
+  pickupLocations: crud<PickupLocation>("/pickup-locations/"),
+  lookupPickup: (code: string) => get<PickupLookup>("/pickups/lookup/", { code }),
+  collectPickup: (ref: string, body: { code: string; collected_by: string; note?: string; collect_cash?: boolean }) =>
+    send<AdminOrderDetail>("POST", `/pickups/${ref}/collect/`, body),
+
+  /* Payments */
+  payments: (params: Params) => get<Page<AdminPayment>>("/payments/", params),
+  paymentSummary: (params: Params) => get<PaymentSummary>("/payments/summary/", params),
+  verifyPayment: (id: number) => send<AdminPayment>("POST", `/payments/${id}/verify/`),
+
+  /* Notifications */
+  notifications: (params: Params = {}) => get<Page<AdminNotification> & { unread: number }>("/notifications/", params),
+  readNotifications: (ids: number[]) => send<void>("POST", "/notifications/read/", { ids }),
+  readAllNotifications: () => send<void>("POST", "/notifications/read-all/"),
+
+  /* Promotions */
+  campaigns: crud<Campaign>("/campaigns/"),
+  promoCodes: crud<PromoCode>("/promo-codes/"),
+  broadcasts: () => get<Broadcast[]>("/broadcasts/"),
+  sendBroadcast: (body: { subject: string; body: string }) => send<Broadcast>("POST", "/broadcasts/", body),
+
+  /* Reviews */
+  reviews: (params: Params) => get<Page<AdminReview>>("/reviews/", params),
+  updateReview: (id: number, body: Partial<Pick<AdminReview, "is_approved" | "moderation_note">>) => send<AdminReview>("PATCH", `/reviews/${id}/`, body),
+  replyReview: (id: number, reply: string) => send<AdminReview>("POST", `/reviews/${id}/reply/`, { reply }),
+  deleteReview: (id: number) => send<void>("DELETE", `/reviews/${id}/`),
+  reviewStats: () => get<ReviewStat[]>("/reviews/stats/"),
+
+  /* Website content */
+  announcements: crud<Announcement>("/announcements/"),
+  banners: crud<Banner>("/banners/"),
+  saveBanner: (id: number | null, body: Record<string, unknown>, image?: File | null) => {
+    if (image) {
+      const form = new FormData();
+      Object.entries(body).forEach(([k, v]) => {
+        if (v === null || v === undefined) form.append(k, "");
+        else form.append(k, typeof v === "object" ? JSON.stringify(v) : String(v));
+      });
+      form.append("image", image);
+      return upload<Banner>(id ? `/banners/${id}/` : "/banners/", form, id ? "PATCH" : "POST");
+    }
+    return id ? send<Banner>("PATCH", `/banners/${id}/`, body) : send<Banner>("POST", "/banners/", body);
+  },
+  pages: crud<CmsPage>("/pages/"),
+  faqs: crud<AdminFaq>("/faqs/"),
+
+  /* Support */
+  tickets: (params: Params) => get<Page<Ticket>>("/support/", params),
+  ticket: (ref: string) => get<TicketDetail>(`/support/${ref}/`),
+  updateTicket: (ref: string, body: { status?: string; assigned_to?: number | null }) => send<Ticket>("PATCH", `/support/${ref}/`, body),
+  replyTicket: (ref: string, body: { body: string; internal: boolean }) => send<TicketDetail>("POST", `/support/${ref}/reply/`, body),
+
+  /* Reports */
+  reports: () => get<{ key: string; label: string }[]>("/reports/"),
+  report: (kind: string, params: Params) => get<ReportData>(`/reports/${kind}/`, params),
+  reportExportUrl: (kind: string, params: Params, format: "csv" | "xlsx" | "pdf") =>
+    `${API_URL}/admin/reports/${kind}/${toQueryString({ ...params, export: format })}`,
+
+  /* Settings */
+  settings: () => get<StoreSettingsData>("/settings/"),
+  saveSettings: (body: Record<string, unknown>, logo?: File | null) => {
+    if (logo) {
+      const form = new FormData();
+      Object.entries(body).forEach(([k, v]) => form.append(k, v === null || v === undefined ? "" : String(v)));
+      form.append("logo", logo);
+      return upload<StoreSettingsData>("/settings/", form, "PATCH");
+    }
+    return send<StoreSettingsData>("PATCH", "/settings/", body);
+  },
 };

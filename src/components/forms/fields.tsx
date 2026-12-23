@@ -97,12 +97,14 @@ export function SelectField({ name, label, options, placeholder, hint, className
 /* ---------- CheckboxField ---------- */
 export interface CheckboxFieldProps {
   name: string;
+  /** For a group of checkboxes sharing one array field. */
+  value?: string;
   label: ReactNode;
   textSize?: "sm" | "md";
   className?: string;
 }
-export function CheckboxField({ name, label, textSize = "sm", className }: CheckboxFieldProps) {
-  const [field, meta] = useField({ name, type: "checkbox" });
+export function CheckboxField({ name, value, label, textSize = "sm", className }: CheckboxFieldProps) {
+  const [field, meta] = useField({ name, type: "checkbox", value });
   return (
     <div className={className}>
       <Checkbox {...field} label={label} textSize={textSize} />

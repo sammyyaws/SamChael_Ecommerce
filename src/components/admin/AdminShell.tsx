@@ -17,7 +17,15 @@ import {
   MdOutlineHistory,
   MdOutlineInventory2,
   MdOutlinePeopleAlt,
+  MdOutlineAssessment,
+  MdOutlineLocalOffer,
+  MdOutlineLocalShipping,
+  MdOutlinePayments,
+  MdOutlineRateReview,
   MdOutlineReceiptLong,
+  MdOutlineSettings,
+  MdOutlineSupportAgent,
+  MdOutlineWeb,
 } from "react-icons/md";
 import { Button, Card, IconButton, Skeleton } from "@/components/ui";
 import { siteConfig } from "@/config/site";
@@ -28,17 +36,26 @@ import * as authService from "@/services/auth";
 import { useAppDispatch } from "@/store/hooks";
 import { signOut } from "@/store/slices/authSlice";
 import type { AccessLevel, ModuleKey } from "@/types/admin";
+import { NotificationBell } from "./notifications";
 import { NoAccess } from "./ui";
 
 export const ADMIN_NAV: { module: ModuleKey; label: string; href: string; icon: IconType }[] = [
   { module: "dashboard", label: "Overview", href: "/admin", icon: MdOutlineDashboard },
   { module: "orders", label: "Orders", href: "/admin/orders", icon: MdOutlineReceiptLong },
+  { module: "delivery", label: "Delivery & Pickup", href: "/admin/delivery", icon: MdOutlineLocalShipping },
+  { module: "payments", label: "Payments", href: "/admin/payments", icon: MdOutlinePayments },
   { module: "products", label: "Products", href: "/admin/products", icon: MdOutlineCheckroom },
   { module: "categories", label: "Categories", href: "/admin/categories", icon: MdOutlineCategory },
   { module: "inventory", label: "Inventory", href: "/admin/inventory", icon: MdOutlineInventory2 },
   { module: "customers", label: "Customers", href: "/admin/customers", icon: MdOutlinePeopleAlt },
+  { module: "support", label: "Support", href: "/admin/support", icon: MdOutlineSupportAgent },
+  { module: "promotions", label: "Promotions", href: "/admin/promotions", icon: MdOutlineLocalOffer },
+  { module: "reviews", label: "Reviews", href: "/admin/reviews", icon: MdOutlineRateReview },
+  { module: "content", label: "Website Content", href: "/admin/content", icon: MdOutlineWeb },
+  { module: "reports", label: "Reports", href: "/admin/reports", icon: MdOutlineAssessment },
   { module: "staff", label: "Staff & Roles", href: "/admin/staff", icon: MdOutlineAdminPanelSettings },
   { module: "activity", label: "Activity Log", href: "/admin/activity", icon: MdOutlineHistory },
+  { module: "settings", label: "Store Settings", href: "/admin/settings", icon: MdOutlineSettings },
 ];
 
 function CenteredCard({ children }: { children: ReactNode }) {
@@ -178,7 +195,8 @@ export function AdminShell({ children }: { children: ReactNode }) {
             Signed in as <strong className="text-on-surface">{me.data.email}</strong>
           </span>
           <div className="flex items-center gap-gutter-sm">
-            <Button href="/" variant="ghost" size="sm" rightIcon={<MdOpenInNew aria-hidden />}>
+            <NotificationBell />
+            <Button href="/" variant="ghost" size="sm" rightIcon={<MdOpenInNew aria-hidden />} className="hidden sm:inline-flex">
               View store
             </Button>
             <Button variant="outline" size="sm" leftIcon={<MdLogout aria-hidden />} loading={logout.isPending} onClick={() => logout.mutate()}>

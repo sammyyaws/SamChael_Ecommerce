@@ -17,6 +17,7 @@ import { adminApi } from "@/services/admin";
 import type { AdminOrderDetail, OrderStatus } from "@/types/admin";
 import { RequireAccess } from "./AdminShell";
 import { DataTable } from "./DataTable";
+import { DeliveryPanelBody, PAYMENT_LABELS, PaymentPanelBody, PaymentStatusBadge, PickupPanelBody } from "./orderOps";
 import { AdminPageHeader, DateRangeFilter, DateTime, DefinitionList, FilterBar, FilterSelect, Money, OrderStatusBadge, Pagination, Panel, SearchInput } from "./ui";
 
 export const ORDER_STATUSES: { value: OrderStatus; label: string }[] = [
@@ -32,7 +33,6 @@ export const ORDER_STATUSES: { value: OrderStatus; label: string }[] = [
   { value: "returned", label: "Returned" },
   { value: "refunded", label: "Refunded" },
 ];
-const PAYMENT_LABELS = { card: "Card", momo: "Mobile Money", bnpl: "Pay in 4" } as const;
 const PAGE_SIZE = 20;
 
 /* ---------- Orders list ---------- */
@@ -109,7 +109,14 @@ export function OrdersListView() {
           },
           { key: "status", header: "Status", cell: (o) => <OrderStatusBadge status={o.status} label={o.status_label} /> },
           { key: "items", header: "Items", align: "right", cell: (o) => <span className="tabular-nums">{o.item_count}</span>, hideOnMobile: true },
-          { key: "payment", header: "Payment", cell: (o) => `${PAYMENT_LABELS[o.payment_method]} · ${o.payment_status}`, hideOnMobile: true },
+          { key: "payment", header: "Payment", cell: (o) => (
+              <span className="flex flex-col items-start gap-0.5">
+                <span>{PAYMENT_LABELS[o.payment_method] ?? o.payment_method}</span>
+                <PaymentStatusBadge status={o.payment_status} />
+              </span>
+            ),
+            hideOnMobile: true,
+          },
           { key: "total", header: "Total", align: "right", cell: (o) => <Money value={o.total} /> },
           { key: "date", header: "Placed", cell: (o) => <DateTime value={o.created_at} />, hideOnMobile: true },
         ]}
@@ -132,21 +139,25 @@ function StatusForm({ order }: { order: AdminOrderDetail }) {
   }
   return (
     <Formik
-      initialValues={{ status: options[0].value as string, note: "", restock: true }}
+      initialValues={{ status: options[0].value as string, note: "", restock: true, pickup_code: "", collected_by: "", received_by: "" }}
       validationSchema={Yup.object({
         status: Yup.string().required(),
         note: Yup.string().max(255).when("status", {
           is: (s: string) => s === "cancelled" || s === "returned",
           then: (schema) => schema.required("Add a reason so the team knows why"),
         }),
+        pickup_code: Yup.string().when("status", {
+          is: "picked_up",
+          then: (schema) => schema.trim().matches(/^\d{6}$/, "Enter the customer's 6-digit pickup code").required("Enter the customer's 6-digit pickup code"),
+        }),
       })}
       onSubmit={async (values, { setStatus, resetForm }) => {
         try {
-          const updated = await adminApi.changeOrderStatus(order.reference, values);
+          const updated = await adminApi.changeOrderStatusFull(order.reference, values);
           queryClient.setQueryData(["admin", "order", order.reference], updated);
           queryClient.invalidateQueries({ queryKey: ["admin", "orders"] });
           queryClient.invalidateQueries({ queryKey: ["admin", "dashboard"] });
-          resetForm({ values: { status: updated.allowed_next[0]?.value ?? "", note: "", restock: true } });
+          resetForm({ values: { status: updated.allowed_next[0]?.value ?? "", note: "", restock: true, pickup_code: "", collected_by: "", received_by: "" } });
           setStatus({ success: `Order moved to ${updated.status_label}.` });
         } catch (e) {
           setStatus({ error: apiErrorMessage(e) });
@@ -158,6 +169,14 @@ function StatusForm({ order }: { order: AdminOrderDetail }) {
           <FormStatus />
           <SelectField name="status" label="Move to" options={options} />
           <TextField name="note" label="Note (shown in history)" placeholder={values.status === "cancelled" ? "Why is it being cancelled?" : "Optional"} />
+          {values.status === "picked_up" && (
+            <>
+              <TextField name="pickup_code" label="Pickup code" inputMode="numeric" maxLength={6} placeholder="6 digits from the customer's email" />
+              <TextField name="collected_by" label="Collected by" placeholder="Name, if not the customer" />
+            </>
+          )}
+          {values.status === "ready_for_pickup" && <p className="text-body-sm text-on-surface-variant">The customer gets a 6-digit pickup code by email to show when they collect.</p>}
+          {values.status === "delivered" && <TextField name="received_by" label="Received by" placeholder="Who took the parcel (optional)" />}
           {values.status === "returned" && <CheckboxField name="restock" label="Put the returned items back in stock" textSize="md" />}
           {values.status === "cancelled" && <p className="text-body-sm text-on-surface-variant">Cancelling puts the items back in stock.</p>}
           <SubmitButton variant={values.status === "cancelled" ? "outline" : "primary"}>Update status</SubmitButton>
@@ -316,17 +335,14 @@ export function OrderDetailView({ reference }: { reference: string }) {
                     },
                     { label: "Email", value: <a href={`mailto:${order.email}`} className="underline">{order.email}</a> },
                     { label: "Phone", value: <a href={`tel:${order.phone}`} className="underline">{order.phone}</a> },
-                    { label: "Ship to", value: <span>{order.street}, {order.city} {order.postal_code}</span> },
                   ]}
                 />
               </Panel>
+              <Panel title={order.fulfilment_method === "pickup" ? "Store pickup" : "Delivery"}>
+                {order.fulfilment_method === "pickup" ? <PickupPanelBody order={order} /> : <DeliveryPanelBody order={order} />}
+              </Panel>
               <Panel title="Payment">
-                <DefinitionList
-                  items={[
-                    { label: "Method", value: PAYMENT_LABELS[order.payment_method] },
-                    { label: "Status", value: <Badge tone={order.payment_status === "paid" ? "success" : "muted"}>{order.payment_status}</Badge> },
-                  ]}
-                />
+                <PaymentPanelBody order={order} />
               </Panel>
               {canManage && (
                 <Panel title="Notes">

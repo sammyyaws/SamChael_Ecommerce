@@ -3,6 +3,7 @@
 /** Reusable building blocks for admin pages. */
 
 import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { MdChevronLeft, MdChevronRight, MdClose, MdSearch } from "react-icons/md";
 import { Badge, Card, IconButton, Skeleton } from "@/components/ui";
@@ -371,5 +372,43 @@ export function NoAccess({ what = "this section" }: { what?: string }) {
       <p className="font-display text-headline-sm">You don&apos;t have access to {what}</p>
       <p className="mt-gutter-xs text-body-md text-on-surface-variant">Ask a super admin to change your role if you need it.</p>
     </Card>
+  );
+}
+
+/* ---------- AdminTabs: section tabs kept in ?tab= so links and refreshes land on the same tab ---------- */
+export function useTab<T extends string>(tabs: readonly T[], fallback: T): [T, (t: T) => void] {
+  const params = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+  const current = params.get("tab") as T | null;
+  const tab = current && tabs.includes(current) ? current : fallback;
+  const setTab = (t: T) => {
+    const next = new URLSearchParams(params.toString());
+    next.set("tab", t);
+    router.replace(`${pathname}?${next.toString()}`, { scroll: false });
+  };
+  return [tab, setTab];
+}
+
+export function AdminTabs<T extends string>({ tabs, value, onChange, label }: { tabs: { value: T; label: string; count?: number }[]; value: T; onChange: (v: T) => void; label: string }) {
+  return (
+    <div role="tablist" aria-label={label} className="mb-gutter-lg flex gap-1 overflow-x-auto border-b border-outline-variant">
+      {tabs.map((t) => (
+        <button
+          key={t.value}
+          type="button"
+          role="tab"
+          aria-selected={t.value === value}
+          onClick={() => onChange(t.value)}
+          className={cn(
+            "-mb-px flex shrink-0 items-center gap-gutter-xs border-b-2 px-gutter-md py-gutter-sm text-label-lg transition-colors",
+            t.value === value ? "border-primary text-on-surface" : "border-transparent text-on-surface-variant hover:text-on-surface",
+          )}
+        >
+          {t.label}
+          {!!t.count && <span className="rounded-full bg-secondary px-1.5 text-[11px] leading-4 text-on-secondary">{t.count}</span>}
+        </button>
+      ))}
+    </div>
   );
 }
