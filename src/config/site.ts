@@ -44,7 +44,9 @@ export const siteConfig = {
         links: [
           { label: "Wig & Ring Sizing Guide", href: "/sizing" },
           { label: "Track Your Order", href: "/track" },
+          { label: "Delivery & Pickup", href: "/pages/delivery" },
           { label: "Returns & Lace Hygiene Policy", href: "/returns" },
+          { label: "FAQs", href: "/faq" },
           { label: "Contact & WhatsApp Concierge", href: "/contact" },
         ],
       },

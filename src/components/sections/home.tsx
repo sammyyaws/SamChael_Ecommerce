@@ -5,7 +5,9 @@ import { useState } from "react";
 import { Button, Chip, Container, Eyebrow, SectionHeader, Skeleton, Stat } from "@/components/ui";
 import { BundleCard, CategoryCard, ProductGrid, ReviewCard } from "@/components/product";
 import { useBundles, useCategories, useProducts, useReviews } from "@/hooks/useCatalog";
-import { formatPrice } from "@/lib/utils";
+import { cn, formatPrice } from "@/lib/utils";
+import { homeContent } from "@/data/mock";
+import { useHomeContent } from "@/hooks/useContent";
 import type { Vertical } from "@/types";
 
 /* ---------- Hero ---------- */
@@ -13,10 +15,10 @@ export interface HeroProps {
   eyebrow: string;
   title: string;
   description: string;
-  image: string;
+  image: string | null;
   imageAlt: string;
-  primaryCta: { label: string; href: string };
-  secondaryCta?: { label: string; href: string };
+  primaryCta: { label: string; href: string } | null;
+  secondaryCta?: { label: string; href: string } | null;
   stats?: { value: string; label: string }[];
   featured?: { label: string; price: number };
 }
@@ -25,21 +27,23 @@ export function Hero({ eyebrow, title, description, image, imageAlt, primaryCta,
   return (
     <section className="border-b border-outline-variant">
       <Container className="grid grid-cols-1 items-center gap-gutter-xl py-section lg:grid-cols-12">
-        <div className="flex flex-col items-start gap-gutter-lg lg:col-span-6 lg:pr-gutter-xl">
-          <Eyebrow>{eyebrow}</Eyebrow>
+        <div className={cn("flex flex-col items-start gap-gutter-lg lg:pr-gutter-xl", image ? "lg:col-span-6" : "lg:col-span-8")}>
+          {eyebrow && <Eyebrow>{eyebrow}</Eyebrow>}
           <h1 className="text-balance font-display text-display-sm md:text-display-md xl:text-display-lg">{title}</h1>
           <p className="max-w-prose text-pretty text-body-lg text-on-surface-variant">{description}</p>
           <div className="flex flex-wrap items-center gap-gutter-md">
-            <Button size="lg" href={primaryCta.href}>
-              {primaryCta.label}
-            </Button>
+            {primaryCta && (
+              <Button size="lg" href={primaryCta.href}>
+                {primaryCta.label}
+              </Button>
+            )}
             {secondaryCta && (
               <Button size="lg" variant="secondary" href={secondaryCta.href}>
                 {secondaryCta.label}
               </Button>
             )}
           </div>
-          {stats && (
+          {stats && stats.length > 0 && (
             <div className="grid w-full grid-cols-3 gap-gutter-lg border-t border-outline-variant pt-gutter-md">
               {stats.map((s) => (
                 <Stat key={s.label} {...s} />
@@ -47,6 +51,7 @@ export function Hero({ eyebrow, title, description, image, imageAlt, primaryCta,
             </div>
           )}
         </div>
+        {image && (
         <div className="lg:col-span-6">
           <div className="relative aspect-[4/5] overflow-hidden rounded-sm border border-outline-variant bg-surface-container-low">
             <Image src={image} alt={imageAlt} fill priority sizes="(min-width: 1024px) 50vw, 100vw" className="object-cover" />
@@ -58,6 +63,43 @@ export function Hero({ eyebrow, title, description, image, imageAlt, primaryCta,
             </div>
           )}
         </div>
+        )}
+      </Container>
+    </section>
+  );
+}
+
+/** The hero from Website Content in the dashboard (falls back to the built-in one). */
+export function HomeHero() {
+  const { data, isLoading } = useHomeContent();
+  if (isLoading) return <Skeleton className="h-[560px] w-full rounded-none" />;
+  const hero = data?.hero ?? homeContent.hero;
+  return <Hero {...hero} />;
+}
+
+/* ---------- PromoBanners ---------- */
+export function PromoBanners() {
+  const { data } = useHomeContent();
+  const promos = data?.promos ?? [];
+  if (!promos.length) return null;
+  return (
+    <section className="border-b border-outline-variant py-section">
+      <Container className={cn("grid grid-cols-1 gap-gutter-lg", promos.length > 1 && "md:grid-cols-2")}>
+        {promos.map((p) => (
+          <div key={p.id} className="relative flex min-h-64 flex-col justify-end overflow-hidden rounded-sm border border-outline-variant bg-surface-container-low">
+            {p.image && <Image src={p.image} alt={p.imageAlt} fill sizes="(min-width: 768px) 50vw, 100vw" className="object-cover" />}
+            <div className={cn("relative flex flex-col items-start gap-gutter-sm p-gutter-xl", p.image && "bg-gradient-to-t from-black/70 to-transparent text-white")}>
+              {p.eyebrow && <span className="text-label-md uppercase tracking-wider">{p.eyebrow}</span>}
+              <h2 className="font-display text-headline-md">{p.title}</h2>
+              {p.description && <p className="max-w-md text-body-md">{p.description}</p>}
+              {p.primaryCta && (
+                <Button href={p.primaryCta.href} variant={p.image ? "secondary" : "primary"} className="mt-gutter-xs">
+                  {p.primaryCta.label}
+                </Button>
+              )}
+            </div>
+          </div>
+        ))}
       </Container>
     </section>
   );

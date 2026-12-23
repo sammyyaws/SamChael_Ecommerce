@@ -58,7 +58,7 @@ export function SiteHeader({ links = siteConfig.nav }: { links?: readonly NavLin
         <Logo className="lg:absolute lg:left-1/2 lg:-translate-x-1/2" />
 
         <div className="flex items-center gap-gutter-sm">
-          <IconButton label="Search catalog" icon={<MdOutlineSearch />} className="hidden sm:inline-flex" />
+          <IconButton label="Search the store" icon={<MdOutlineSearch />} href="/search" />
           <IconButton label="Wishlist" icon={<MdFavoriteBorder />} badge={wishCount} href="/wishlist" className="hidden sm:inline-flex" />
           <IconButton label={user ? "Account" : "Sign in"} icon={<MdPersonOutline />} href={user ? "/account" : "/login"} className="hidden sm:inline-flex" />
           <Button href="/checkout" leftIcon={<MdOutlineShoppingBag className="text-title-md" aria-hidden />}>

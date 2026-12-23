@@ -2,10 +2,11 @@
 
 import { useState } from "react";
 import { MdCheckCircle } from "react-icons/md";
-import { Breadcrumb, Button, Card, Container, EmptyState, Price, Rating, SectionHeader, Skeleton } from "@/components/ui";
-import { AddToBagButton, MiniProductCard, OptionSelector, ProductGallery, ReviewCard, WishlistButton } from "@/components/product";
+import { Breadcrumb, Button, Card, Container, EmptyState, Price, Rating, Skeleton } from "@/components/ui";
+import { AddToBagButton, MiniProductCard, OptionSelector, ProductGallery, WishlistButton } from "@/components/product";
 import { categories } from "@/data/mock";
-import { useProduct, useProducts, useReviews } from "@/hooks/useCatalog";
+import { useProduct, useProducts } from "@/hooks/useCatalog";
+import { ReviewsSection } from "@/components/product/ReviewsSection";
 import type { Product } from "@/types";
 
 function defaultOptions(p: Product): Record<string, string> {
@@ -90,7 +91,6 @@ function ProductDetails({ product }: { product: Product }) {
 
 export function ProductView({ slug }: { slug: string }) {
   const { data: product, isLoading } = useProduct(slug);
-  const { data: reviews } = useReviews(slug);
 
   if (isLoading) {
     return (
@@ -132,22 +132,7 @@ export function ProductView({ slug }: { slug: string }) {
         <ProductDetails key={product.id} product={product} />
       </section>
 
-      <section className="pt-section">
-        <SectionHeader
-          title="Verified Buyer Photo Reviews"
-          description="Real installations and daily wear feedback from our community."
-          action={<Button variant="secondary" size="sm">Write a Review</Button>}
-        />
-        {reviews?.length ? (
-          <div className="grid grid-cols-1 gap-gutter-lg md:grid-cols-3">
-            {reviews.map((r) => (
-              <ReviewCard key={r.id} review={r} />
-            ))}
-          </div>
-        ) : (
-          <p className="text-body-md text-on-surface-variant">No reviews yet. Be the first to share yours.</p>
-        )}
-      </section>
+      <ReviewsSection product={product} />
     </Container>
   );
 }

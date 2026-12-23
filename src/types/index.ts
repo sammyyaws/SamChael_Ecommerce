@@ -56,6 +56,48 @@ export interface Review {
   rating: number;
   body: string;
   image?: string;
+  verified?: boolean;
+  /** The store's public reply. */
+  reply?: string;
+  createdAt?: string;
+}
+
+export interface ReviewSummary {
+  average: number | null;
+  count: number;
+  distribution: Record<"1" | "2" | "3" | "4" | "5", number>;
+}
+
+export interface HeroContent {
+  eyebrow: string;
+  title: string;
+  description: string;
+  image: string | null;
+  imageAlt: string;
+  primaryCta: { label: string; href: string } | null;
+  secondaryCta: { label: string; href: string } | null;
+  stats: { value: string; label: string }[];
+}
+
+export interface HomeContent {
+  announcements: { message: string; link: string }[];
+  hero: HeroContent | null;
+  promos: (HeroContent & { id: number })[];
+}
+
+export interface ContentPage {
+  slug: string;
+  title: string;
+  summary: string;
+  body: string;
+  updatedAt: string;
+}
+
+export interface Faq {
+  id: number;
+  question: string;
+  answer: string;
+  category: string;
 }
 
 export interface Bundle {
@@ -106,6 +148,9 @@ export interface ProductQuery {
   filters?: ActiveFilters;
   page?: number;
   pageSize?: number;
+  /** Search text. */
+  q?: string;
+  featured?: boolean;
 }
 
 export interface Paginated<T> {

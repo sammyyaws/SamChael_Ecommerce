@@ -1,11 +1,15 @@
 import { api, mockDelay, toQueryString, USE_MOCKS } from "@/lib/api";
 import * as mock from "@/data/mock";
-import type { Bundle, Category, FilterGroup, Paginated, Product, ProductQuery, Review, Vertical } from "@/types";
+import type { Bundle, Category, FilterGroup, Paginated, Product, ProductQuery, Review, ReviewSummary, Vertical } from "@/types";
 
 function applyQuery(all: Product[], q: ProductQuery): Paginated<Product> {
   let list = all;
   if (q.vertical) list = list.filter((p) => p.vertical === q.vertical);
   if (q.category) list = list.filter((p) => p.category === q.category);
+  if (q.q) {
+    const needle = q.q.toLowerCase();
+    list = list.filter((p) => `${p.name} ${p.specs} ${p.sku}`.toLowerCase().includes(needle));
+  }
   for (const [group, values] of Object.entries(q.filters ?? {})) {
     if (!values.length) continue;
     list = list.filter((p) => {
@@ -46,6 +50,8 @@ export async function getProducts(q: ProductQuery = {}): Promise<Paginated<Produ
       ordering: q.sort,
       page: q.page,
       page_size: q.pageSize,
+      q: q.q,
+      featured: q.featured ? "true" : undefined,
       ...filterParams,
     })}`,
   );
@@ -97,4 +103,23 @@ export async function getReviews(productSlug?: string): Promise<Review[]> {
     return productSlug ? mock.reviews.filter((r) => r.productSlug === productSlug) : mock.reviews;
   }
   return api(`/reviews/${toQueryString({ product: productSlug })}`);
+}
+
+export async function getReviewSummary(productSlug: string): Promise<ReviewSummary> {
+  if (USE_MOCKS) {
+    const list = mock.reviews.filter((r) => r.productSlug === productSlug);
+    const distribution = { "5": 0, "4": 0, "3": 0, "2": 0, "1": 0 } as ReviewSummary["distribution"];
+    list.forEach((r) => (distribution[String(r.rating) as keyof typeof distribution] += 1));
+    const avg = list.length ? list.reduce((n, r) => n + r.rating, 0) / list.length : null;
+    return { average: avg ? Math.round(avg * 10) / 10 : null, count: list.length, distribution };
+  }
+  return api(`/reviews/summary/${toQueryString({ product: productSlug })}`);
+}
+
+export async function createReview(body: { product: string; rating: number; body: string; variant?: string; location?: string }): Promise<{ detail: string }> {
+  if (USE_MOCKS) {
+    await mockDelay(500);
+    return { detail: "Thanks! Your review will appear once it's approved." };
+  }
+  return api("/reviews/", { method: "POST", body: JSON.stringify(body) });
 }

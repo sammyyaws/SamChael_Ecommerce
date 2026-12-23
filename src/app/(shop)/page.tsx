@@ -1,11 +1,11 @@
-import { CategoryShowcase, FeaturedProducts, Hero, ShopTheLook } from "@/components/sections/home";
-import { homeContent } from "@/data/mock";
+import { CategoryShowcase, FeaturedProducts, HomeHero, PromoBanners, ShopTheLook } from "@/components/sections/home";
 
 export default function HomePage() {
   return (
     <>
-      <Hero {...homeContent.hero} />
+      <HomeHero />
       <CategoryShowcase />
+      <PromoBanners />
       <FeaturedProducts />
       <ShopTheLook />
     </>

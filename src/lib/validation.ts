@@ -74,3 +74,21 @@ export const trackSchema = Yup.object({
   email,
 });
 export type TrackValues = Yup.InferType<typeof trackSchema>;
+
+export const contactSchema = Yup.object({
+  name: Yup.string().trim().required("Tell us your name"),
+  email,
+  phone: Yup.string().trim().default(""),
+  orderReference: Yup.string().trim().default(""),
+  category: Yup.string().required(),
+  subject: Yup.string().trim().max(160).required("Add a subject"),
+  message: Yup.string().trim().min(10, "Tell us a little more").max(5000).required("Write your message"),
+});
+export type ContactFormValues = Yup.InferType<typeof contactSchema>;
+
+export const reviewSchema = Yup.object({
+  rating: Yup.number().min(1, "Choose a rating").max(5).required("Choose a rating"),
+  body: Yup.string().trim().min(10, "Tell others a little more").max(2000).required("Write your review"),
+  variant: Yup.string().trim().max(80).default(""),
+});
+export type ReviewValues = Yup.InferType<typeof reviewSchema>;

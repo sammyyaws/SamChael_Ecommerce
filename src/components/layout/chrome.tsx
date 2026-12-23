@@ -66,8 +66,19 @@ export function SiteFooter() {
           <NewsletterForm />
         </div>
       </Container>
-      <Container className="mt-section text-body-sm text-on-primary-container">
-        © {siteConfig.name}. All rights reserved.
+      <Container className="mt-section flex flex-col gap-gutter-sm text-body-sm text-on-primary-container sm:flex-row sm:justify-between">
+        <span>© {siteConfig.name}. All rights reserved.</span>
+        <nav aria-label="Legal" className="flex gap-gutter-md">
+          <Link href="/pages/about" className="hover:text-on-primary">
+            About
+          </Link>
+          <Link href="/pages/privacy" className="hover:text-on-primary">
+            Privacy
+          </Link>
+          <Link href="/pages/terms" className="hover:text-on-primary">
+            Terms
+          </Link>
+        </nav>
       </Container>
     </footer>
   );

@@ -1,9 +1,10 @@
-import { AnnouncementBar, SiteFooter, SiteHeader } from "@/components/layout";
+import { SiteFooter, SiteHeader } from "@/components/layout";
+import { LiveAnnouncementBar } from "@/components/layout/LiveAnnouncementBar";
 
 export default function ShopLayout({ children }: LayoutProps<"/">) {
   return (
     <>
-      <AnnouncementBar />
+      <LiveAnnouncementBar />
       <SiteHeader />
       <main className="flex-1">{children}</main>
       <SiteFooter />

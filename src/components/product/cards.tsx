@@ -102,9 +102,11 @@ export function ReviewCard({ review, variant = "compact", eyebrow, footerAction,
         <div className="mt-gutter-md flex items-center justify-between border-t border-outline-variant pt-gutter-md">
           <div>
             <p className="text-label-lg text-on-surface">{review.author}</p>
-            <p className="text-body-sm text-on-surface-variant">
-              Verified Buyer{review.location && ` · ${review.location}`}
-            </p>
+            {(review.verified || review.location) && (
+              <p className="text-body-sm text-on-surface-variant">
+                {[review.verified && "Verified buyer", review.location].filter(Boolean).join(" · ")}
+              </p>
+            )}
           </div>
           {footerAction}
         </div>
@@ -123,8 +125,17 @@ export function ReviewCard({ review, variant = "compact", eyebrow, footerAction,
           <span className="text-label-md text-on-surface">{review.author}</span>
           {review.variant && <span className="font-mono text-mono-sm text-on-surface-variant">{review.variant}</span>}
         </div>
-        <Rating value={review.rating} variant="full" className="text-body-sm" />
+        <div className="flex items-center gap-gutter-sm">
+          <Rating value={review.rating} variant="full" className="text-body-sm" />
+          {review.verified && <span className="text-label-sm text-success">Verified buyer</span>}
+        </div>
         <p className="text-body-sm text-on-surface-variant">“{review.body}”</p>
+        {review.reply && (
+          <div className="mt-gutter-xs rounded-sm bg-surface-container-low px-3 py-2 text-body-sm">
+            <span className="text-label-md">Reply from SamChael: </span>
+            {review.reply}
+          </div>
+        )}
       </div>
     </Card>
   );
