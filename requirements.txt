@@ -5,4 +5,8 @@ python-dotenv>=1.2
 Pillow>=13.0
 openpyxl>=3.1
 reportlab>=5.0
-# psycopg[binary]>=3.2   # uncomment when using DB_ENGINE=postgres
+psycopg[binary]>=3.2
+# Production server
+gunicorn>=23
+whitenoise>=6.9
+redis>=5.2

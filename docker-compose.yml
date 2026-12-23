@@ -1,0 +1,78 @@
+# Full backend stack: API, PostgreSQL, Redis and the hourly job runner.
+#   cp .env.docker.example .env.docker   # then edit it
+#   docker compose --env-file .env.docker up -d --build
+# (--env-file also sets the database password the db container is created with.)
+# API: http://localhost:8000/api/  ·  Django admin: http://localhost:8000/admin/
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:-samchael}
+      POSTGRES_USER: ${DB_USER:-samchael}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-samchael}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  web:
+    build: .
+    image: samchael-backend
+    restart: unless-stopped
+    command: ["web"]
+    env_file:
+      - path: .env.docker
+        required: false
+    environment: &app-env
+      DB_ENGINE: postgres
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_NAME: ${DB_NAME:-samchael}
+      DB_USER: ${DB_USER:-samchael}
+      DB_PASSWORD: ${DB_PASSWORD:-samchael}
+      REDIS_URL: redis://redis:6379/0
+      SERVE_MEDIA: ${SERVE_MEDIA:-true}
+    ports:
+      - "${WEB_PORT:-8000}:8000"
+    volumes:
+      - media:/data/media
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  scheduler:
+    image: samchael-backend
+    restart: unless-stopped
+    command: ["scheduler"]
+    healthcheck:
+      disable: true  # no web server in this container
+    env_file:
+      - path: .env.docker
+        required: false
+    environment: *app-env
+    volumes:
+      - media:/data/media
+    depends_on:
+      web:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  media:

@@ -112,6 +112,34 @@ Pending → Confirmed → Processing → Ready for fulfilment → Shipped → De
 
 Once payments are live, run `python manage.py release_unpaid_orders --hours 24` on a schedule to cancel abandoned unpaid orders and free their stock.
 
+## Docker
+
+The `Dockerfile` builds the API image (Python 3.13, Gunicorn, static files served by WhiteNoise, runs as a non-root user). `docker-compose.yml` runs the whole backend:
+
+| Service | What it does |
+| --- | --- |
+| `web` | the API on port 8000; runs migrations on start |
+| `db` | PostgreSQL 16 (data kept in the `pgdata` volume) |
+| `redis` | shared cache, so dashboard settings and rate limits are the same across server processes |
+| `scheduler` | runs `release_unpaid_orders` every hour |
+
+```bash
+cp .env.docker.example .env.docker      # set DJANGO_SECRET_KEY, DB_PASSWORD, hosts, Paystack, email
+docker compose --env-file .env.docker up -d --build
+docker compose --env-file .env.docker exec web python manage.py createsuperuser
+```
+
+API: http://localhost:8000/api/ · Django admin: http://localhost:8000/admin/. For a first try, set `SEED_DEMO_DATA=true` to load the demo catalogue and page drafts, and `SECURE_COOKIES=False` so sign-in works on plain `http://localhost`.
+
+- **Uploads** (product and banner images) are stored in the `media` volume and served by the API (`SERVE_MEDIA=true`). Back that volume up along with the database.
+- **Backups:** `docker compose --env-file .env.docker exec db pg_dump -U samchael samchael > backup.sql`
+- **Logs:** `docker compose --env-file .env.docker logs -f web`. With the console email backend, emails appear here.
+- **Behind HTTPS** (a reverse proxy or your host's load balancer in front): keep `SECURE_COOKIES=True`, then set `SECURE_SSL_REDIRECT=True` and `SECURE_HSTS_SECONDS=31536000` once everything works over HTTPS.
+- `GUNICORN_WORKERS` (default 3) sets how many requests are handled at once; about 2 × CPU cores + 1.
+- To run only the image elsewhere (Render, Railway, Fly.io, a VPS): `docker build -t samchael-backend .`, then supply the same environment variables plus `DB_ENGINE=postgres`, the `DB_*` values and `REDIS_URL`. Run the scheduler as a second process with the command `scheduler`.
+
+CI builds the image and starts the full stack on every push, then checks the API, the admin's static files and the scheduler.
+
 ## Payments (Paystack)
 
 1. Create a Paystack account and copy the keys into `.env`: `PAYSTACK_SECRET_KEY`, `PAYSTACK_PUBLIC_KEY`.
@@ -120,7 +148,7 @@ Once payments are live, run `python manage.py release_unpaid_orders --hours 24` 
 
 Customers are sent to Paystack's page and come back to `/checkout/complete`, which verifies the payment. The webhook marks orders paid even if the customer closes the page. Refunds from the dashboard go back through Paystack for card and MoMo orders. Without keys, card and MoMo checkout show a clear error and offline methods still work.
 
-Unpaid card/MoMo orders hold stock. Schedule `python manage.py release_unpaid_orders` (for example every hour); it cancels orders left unpaid longer than **Store Settings → Release unpaid online orders after** and puts the stock back.
+Unpaid card/MoMo orders hold stock. `python manage.py release_unpaid_orders` (run hourly by the Docker `scheduler` service; schedule it yourself elsewhere); it cancels orders left unpaid longer than **Store Settings → Release unpaid online orders after** and puts the stock back.
 
 ## Before going live
 
@@ -128,4 +156,4 @@ Unpaid card/MoMo orders hold stock. Schedule `python manage.py release_unpaid_or
 - Rewrite the starting text on the policy pages; each starts with "_Starting draft_" (dashboard **Website Content → Pages**).
 - Set real email settings (`EMAIL_*`) so order, password and support emails reach people.
 - SMS: `SMS_BACKEND` only logs messages for now. Add a class with `send(phone, message, sender)` for your provider (e.g. Hubtel, Arkesel) and point `SMS_BACKEND` at it.
-- Set `DJANGO_DEBUG=False`, a real `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS`, `CSRF_TRUSTED_ORIGINS`, `FRONTEND_URL` and `API_PUBLIC_URL`, and use PostgreSQL (`DB_ENGINE=postgres`, install `psycopg[binary]`).
+- Set `DJANGO_DEBUG=False`, a real `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS`, `CSRF_TRUSTED_ORIGINS`, `FRONTEND_URL` and `API_PUBLIC_URL`, and use PostgreSQL (`DB_ENGINE=postgres`). The Docker setup does the database, Redis and the hourly job for you.

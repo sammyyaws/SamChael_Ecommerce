@@ -1,0 +1,15 @@
+.git
+.github
+**/__pycache__
+**/*.pyc
+.venv
+venv
+.env
+.env.*
+!.env.example
+!.env.docker.example
+db.sqlite3
+media
+staticfiles
+*.log
+.DS_Store
