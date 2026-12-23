@@ -384,7 +384,7 @@ class TicketViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.Upd
             qs = qs.filter(assigned_to=self.request.user)
         if q := p.get("q", "").strip():
             qs = qs.filter(Q(reference__icontains=q) | Q(subject__icontains=q) | Q(email__icontains=q) | Q(name__icontains=q) | Q(order_reference__icontains=q))
-        return qs
+        return qs.order_by("-updated_at", "-id")
 
     def get_object(self):
         self.kwargs["reference"] = self.kwargs["reference"].upper()

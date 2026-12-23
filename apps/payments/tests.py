@@ -1,6 +1,7 @@
 import hashlib
 import hmac
 import json
+from datetime import timedelta
 from decimal import Decimal
 from unittest import mock
 
@@ -272,3 +273,38 @@ class PromoAndAlertTests(AdminTestCase):
         self.assertEqual(bell["unread"], 1)
         self.as_("inventory_manager").post("/api/admin/notifications/read-all/")
         self.assertEqual(self.as_("inventory_manager").get("/api/admin/notifications/").json()["unread"], 0)
+
+
+@override_settings(STORE=STORE, PAYSTACK_SECRET_KEY=SECRET, FRONTEND_URL="http://shop.test")
+class ReleaseUnpaidOrdersTests(AdminTestCase):
+    def setUp(self):
+        super().setUp()
+        patcher = mock.patch("apps.payments.paystack._request", FakePaystack())
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.hoops = Product.objects.get(slug="celeste-sculpted-hoops")
+
+    def place(self, method):
+        res = APIClient().post("/api/orders/", checkout_body(self.hoops, payment_method=method), format="json")
+        self.assertEqual(res.status_code, 201, res.content)
+        order = Order.objects.get(reference=res.json()["reference"])
+        Order.objects.filter(pk=order.pk).update(created_at=order.created_at - timedelta(hours=30))
+        return order
+
+    def test_only_old_online_orders_are_cancelled_and_restocked(self):
+        from django.core.management import call_command
+
+        store = StoreSettings.get()
+        store.unpaid_order_hours = 24
+        store.save()
+        momo = self.place("momo")
+        cash = self.place("cash_delivery")
+        fresh = APIClient().post("/api/orders/", checkout_body(self.hoops, payment_method="card"), format="json").json()
+        stock = Product.objects.get(pk=self.hoops.pk).stock
+
+        call_command("release_unpaid_orders", stdout=open("/dev/null", "w"))
+
+        self.assertEqual(Order.objects.get(pk=momo.pk).status, "cancelled")
+        self.assertEqual(Order.objects.get(pk=cash.pk).status, "pending")
+        self.assertEqual(Order.objects.get(reference=fresh["reference"]).status, "pending")
+        self.assertEqual(Product.objects.get(pk=self.hoops.pk).stock, stock + 1)
