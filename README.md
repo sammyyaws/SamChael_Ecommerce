@@ -18,7 +18,7 @@ python manage.py runserver
 
 API: http://localhost:8000/api/ · Django admin: http://localhost:8000/admin/ · Tests: `python manage.py test`
 
-CI (`.github/workflows/ci.yml`) runs the checks, a missing-migrations check and the tests on SQLite and PostgreSQL for every push to `backend`.
+CI (`.github/workflows/backend.yml`) runs the checks, a missing-migrations check and the tests on SQLite and PostgreSQL for every push to `backend`.
 
 To use it from the frontend, set `NEXT_PUBLIC_USE_MOCKS=false` in the frontend's `.env.local`.
 
