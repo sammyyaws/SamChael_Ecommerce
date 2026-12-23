@@ -257,6 +257,11 @@ class Review(models.Model):
     image = models.ImageField(upload_to="reviews/%Y/%m/", blank=True)
     image_url = models.URLField(max_length=1000, blank=True)
     is_approved = models.BooleanField(default=False, help_text="Only approved reviews are shown in the store.")
+    is_verified_purchase = models.BooleanField(default=False, help_text="The reviewer bought this product from us.")
+    moderation_note = models.CharField(max_length=255, blank=True, help_text="Why it was hidden (internal).")
+    reply = models.TextField(blank=True, help_text="The store's public reply.")
+    replied_at = models.DateTimeField(null=True, blank=True)
+    replied_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

@@ -29,9 +29,10 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument("--stock", type=int, default=25, help="Stock level for each product (default 25).")
+        parser.add_argument("--no-delivery", action="store_true", help="Don't add the demo delivery zones and pickup point.")
 
     @transaction.atomic
-    def handle(self, *args, stock, **options):
+    def handle(self, *args, stock, no_delivery=False, **options):
         data = json.loads(SEED_FILE.read_text())
 
         for i, c in enumerate(data["categories"]):
@@ -118,6 +119,9 @@ class Command(BaseCommand):
 
         PromoCode.objects.get_or_create(code="WELCOME10", defaults={"percent_off": 10})
         StoreSettings.get()
+        if no_delivery:
+            self.stdout.write(self.style.SUCCESS("Seeded catalogue (no delivery zones)."))
+            return
         # Demo delivery options: edit or replace them under Delivery & Pickup in the dashboard.
         for i, (name, fee, days) in enumerate([("Accra & Tema", "30.00", "1–2 business days"), ("Kumasi", "50.00", "2–3 business days"), ("Rest of Ghana", "70.00", "3–5 business days")]):
             DeliveryZone.objects.get_or_create(name=name, defaults={"fee": Decimal(fee), "estimated_days": days, "position": i})

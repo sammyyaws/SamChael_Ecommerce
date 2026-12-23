@@ -1,7 +1,9 @@
 from django.db.models import Avg, Count, OuterRef, Prefetch, Q, Subquery
 from django.db.models.functions import Coalesce
 from rest_framework import mixins, permissions, viewsets
+from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
+from rest_framework.response import Response
 from rest_framework.generics import ListAPIView
 
 from .models import Bundle, BundleItem, Category, FilterGroup, Product, ProductAttribute, Review, Vertical
@@ -15,7 +17,7 @@ ORDERINGS = {
     "price-desc": ["-price", "-popularity"],
 }
 # Query params that are not attribute filters.
-RESERVED_PARAMS = {"vertical", "category", "ordering", "page", "page_size", "slug", "id", "q", "in_stock"}
+RESERVED_PARAMS = {"vertical", "category", "ordering", "page", "page_size", "slug", "id", "q", "in_stock", "featured", "bestseller"}
 
 
 def product_queryset():
@@ -74,6 +76,10 @@ class ProductViewSet(viewsets.ReadOnlyModelViewSet):
             qs = qs.filter(Q(name__icontains=q) | Q(specs__icontains=q) | Q(sku__iexact=q))
         if params.get("in_stock") in ("1", "true"):
             qs = qs.filter(stock__gt=0)
+        if params.get("featured") in ("1", "true"):
+            qs = qs.filter(is_featured=True)
+        if params.get("bestseller") in ("1", "true"):
+            qs = qs.filter(is_bestseller=True)
 
         for key in params:
             if key in RESERVED_PARAMS:
@@ -143,6 +149,15 @@ class ReviewViewSet(mixins.ListModelMixin, mixins.CreateModelMixin, viewsets.Gen
     def get_throttles(self):
         # Only limit writes.
         return super().get_throttles() if self.request.method == "POST" else []
+
+    @action(detail=False, methods=["get"])
+    def summary(self, request):
+        """GET /api/reviews/summary/?product=<slug> → average, count and how many of each star."""
+        qs = Review.objects.filter(is_approved=True, product__slug=request.query_params.get("product", ""))
+        counts = dict(qs.values_list("rating").annotate(n=Count("id")).values_list("rating", "n"))
+        total = sum(counts.values())
+        avg = qs.aggregate(a=Avg("rating"))["a"]
+        return Response({"average": round(avg, 1) if avg else None, "count": total, "distribution": {str(i): counts.get(i, 0) for i in range(5, 0, -1)}})
 
     def create(self, request, *args, **kwargs):
         response = super().create(request, *args, **kwargs)

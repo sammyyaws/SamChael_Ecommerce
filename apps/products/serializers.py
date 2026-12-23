@@ -123,14 +123,31 @@ class ReviewSerializer(serializers.ModelSerializer):
             "rating": r.rating,
             "body": r.body,
             "image": r.image_src(self.context.get("request")),
+            "verified": r.is_verified_purchase,
+            "reply": r.reply,
+            "createdAt": r.created_at.date().isoformat(),
         }
-        return _drop_empty(data, ("location", "variant", "image"))
+        return _drop_empty(data, ("location", "variant", "image", "reply"))
+
+    def validate(self, attrs):
+        user = self.context["request"].user
+        if Review.objects.filter(product=attrs["product"], user=user).exists():
+            raise serializers.ValidationError({"detail": "You've already reviewed this product. Thank you!"})
+        return attrs
 
     def create(self, validated_data):
+        from apps.orders.models import Order, OrderItem
+
         user = self.context["request"].user
+        bought = OrderItem.objects.filter(
+            product=validated_data["product"],
+            order__user=user,
+            order__status__in=[Order.Status.DELIVERED, Order.Status.PICKED_UP],
+        ).exists()
         return Review.objects.create(
             user=user,
             author_name=user.get_full_name() or user.email.split("@")[0],
             is_approved=False,
+            is_verified_purchase=bought,
             **validated_data,
         )

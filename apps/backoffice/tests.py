@@ -32,7 +32,7 @@ def png_file(name="photo.png"):
 class AdminTestCase(TestCase):
     @classmethod
     def setUpTestData(cls):
-        call_command("seed_catalog", verbosity=0)
+        call_command("seed_catalog", no_delivery=True, verbosity=0)
         cls.users = {}
         for role in Role:
             cls.users[role.value] = User.objects.create_user(

@@ -11,7 +11,7 @@ from .models import Product, Review
 class CatalogTestCase(TestCase):
     @classmethod
     def setUpTestData(cls):
-        call_command("seed_catalog", verbosity=0)
+        call_command("seed_catalog", no_delivery=True, verbosity=0)
 
     def setUp(self):
         cache.clear()

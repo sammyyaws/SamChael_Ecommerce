@@ -34,6 +34,8 @@ INSTALLED_APPS = [
     "apps.store",
     "apps.payments",
     "apps.notifications",
+    "apps.content",
+    "apps.support",
     "apps.backoffice",
 ]
 
